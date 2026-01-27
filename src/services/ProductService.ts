@@ -18,10 +18,12 @@ export const ProductService = {
     /**
      * Fetch all active products for a specific owner
      */
-    async getAllProducts(): Promise<Product[]> {
+    async getAllProducts(ownerId: string): Promise<Product[]> {
+        if (!ownerId) return [];
         const { data, error } = await supabase
             .from('products')
             .select('*')
+            .eq('owner_id', ownerId)
             .order('name', { ascending: true });
 
         if (error) throw error;

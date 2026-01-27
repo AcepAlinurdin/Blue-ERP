@@ -46,7 +46,7 @@ describe('ProductService', () => {
     });
 
     it('fetches all products', async () => {
-        const products = await ProductService.getAllProducts(); // No ownerId required
+        const products = await ProductService.getAllProducts('user-123'); // OwnerId required
         expect(products).toHaveLength(2);
         expect(products[0].name).toBe('Nasi Goreng');
         // Check if correct supabase method called
