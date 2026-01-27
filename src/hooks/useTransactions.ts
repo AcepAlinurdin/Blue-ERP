@@ -1,15 +1,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { TransactionService, CartItem } from '@/services/TransactionService';
+import { useAuth } from '@/store/authContext';
 
 /**
  * Hook to fetch pending bills (for POS sidebar/queue)
  */
 export function usePendingBills() {
+    const { user } = useAuth();
+
     return useQuery({
-        queryKey: ['transactions', 'pending'],
-        queryFn: () => TransactionService.fetchPendingBills(),
+        queryKey: ['transactions', 'pending', user?.id],
+        queryFn: () => TransactionService.fetchPendingBills(user?.id || ''),
         // Refetch often for realtime-like feel, or rely on realtime subscription later
         refetchInterval: 10000,
+        enabled: !!user?.id
     });
 }
 
@@ -17,10 +21,13 @@ export function usePendingBills() {
  * Hook to fetch active kitchen orders
  */
 export function useKitchenOrders() {
+    const { user } = useAuth();
+
     return useQuery({
-        queryKey: ['transactions', 'kitchen'],
-        queryFn: () => TransactionService.fetchKitchenOrders(),
+        queryKey: ['transactions', 'kitchen', user?.id],
+        queryFn: () => TransactionService.fetchKitchenOrders(user?.id || ''),
         refetchInterval: 10000, // Sync fallback
+        enabled: !!user?.id
     });
 }
 
@@ -55,9 +62,28 @@ export function useTransactionMutations() {
         }
     });
 
+    // TopUp Mutation Integration
+    const createTopUp = useMutation({
+        mutationFn: (data: { amount: number, ownerId: string }) =>
+            TransactionService.createTopUp(data.amount, data.ownerId),
+        onSuccess: () => {
+            // Invalidate balance or history if needed
+        }
+    });
+
+    const completeTopUp = useMutation({
+        mutationFn: (data: { id: string, method: string }) =>
+            TransactionService.completeTopUp(data.id, data.method),
+        onSuccess: () => {
+            // Invalidate balance or history
+        }
+    });
+
     return {
         createTransaction,
         finalizeTransaction,
-        updateStatus
+        updateStatus,
+        createTopUp,
+        completeTopUp
     };
 }

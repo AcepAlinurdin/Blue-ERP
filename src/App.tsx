@@ -10,6 +10,7 @@ import Layout from '@/components/Layout';
 
 // -- Lazy Load Pages --
 const Login = lazy(() => import('@/pages/Login'));
+const Register = lazy(() => import('@/pages/Register')); // Import Register
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const POS = lazy(() => import('@/pages/POS'));
 const Products = lazy(() => import('@/pages/Products'));
@@ -87,7 +88,7 @@ const AppRoutes = () => {
   // LOGIKA PENGAMAN BARU:
   // Jika terkunci, blokir akses KECUALI ke halaman '/topup' dan Login
   // Dashboard sekarang IKUT TERKUNCI agar user dipaksa Top Up
-  const allowedWhenLocked = ['/topup', '/login'];
+  const allowedWhenLocked = ['/topup', '/login', '/register'];
 
   if (isLocked && !allowedWhenLocked.includes(location.pathname)) {
     return <LockedScreen />;
@@ -97,6 +98,7 @@ const AppRoutes = () => {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/menu" element={<CustomerMenu />} />
 
         <Route element={<ProtectedRoute />}>

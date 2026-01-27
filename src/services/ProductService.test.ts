@@ -42,15 +42,24 @@ vi.mock('@/lib/supabase', () => ({
 
 describe('ProductService', () => {
     it('fetches all products', async () => {
-        const products = await ProductService.getAllProducts();
+        const products = await ProductService.getAllProducts('user-123');
         expect(products).toHaveLength(2);
-        expect(products[0].name).toBe('Nasi Goreng');
+        expect(products[0].name).toBe('Kopi Hitam');
         // Check if correct supabase method called
         expect(supabase.from).toHaveBeenCalledWith('products');
     });
 
     it('creates a product', async () => {
-        const newProduct = { name: 'Mie Goreng', price: 12000, category: 'Food', stock: 10, min_stock: 5, unit: 'porsi', cost: 5000 };
+        const newProduct = {
+            name: 'Es Teh',
+            price: 5000,
+            category: 'Minuman',
+            stock: 100,
+            min_stock: 10,
+            unit: 'cup',
+            cost: 2000,
+            owner_id: 'user-123'
+        };
         // We mock check duplicates to return null (no duplicate)
         // Note: The mock above for `select` implies it returns array for getAll, logic might conflict if we don't mock specifics.
         // Let's rely on simple spy for now or refine mock if needed.

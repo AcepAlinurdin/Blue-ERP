@@ -91,13 +91,17 @@ export const AuthService = {
                 return { success: false, error: 'Nomor HP sudah terdaftar!' };
             }
 
-            // 2. Insert (Role: OWNER default as requested)
+            // 2. HASH PIN (Secure by default)
+            const salt = await bcrypt.genSalt(10);
+            const hashedPin = await bcrypt.hash(pin, salt);
+
+            // 3. Insert (Role: OWNER default as requested)
             const { error: insertError } = await supabase
                 .from('users')
                 .insert([{
                     name,
                     phone,
-                    pin, // Note: Should be hashed in production if strict mode enabled
+                    pin: hashedPin,
                     role: 'owner'
                 }]);
 

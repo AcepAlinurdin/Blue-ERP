@@ -30,9 +30,11 @@ export default function Dashboard() {
     const navigate = useNavigate();
 
     // --- React Query ---
+    // --- React Query ---
     const { data, isLoading: loading, error } = useQuery({
-        queryKey: ['dashboard_stats'],
-        queryFn: DashboardService.fetchDashboardData,
+        queryKey: ['dashboard_stats', user?.id],
+        queryFn: () => DashboardService.fetchDashboardData(user?.id || ''),
+        enabled: !!user?.id,
         refetchInterval: 30000, // Refresh every 30s
     });
 

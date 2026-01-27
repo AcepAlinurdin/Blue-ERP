@@ -31,19 +31,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [isLocked, setIsLocked] = useState(false); // Default tidak terkunci
     const [balance, setBalance] = useState(0);
 
-    // Fungsi Cek Saldo
-    const checkSystemBalance = async () => {
+    // Fungsi Cek Saldo (Multi-Tenant: Cek saldo User)
+    const checkSystemBalance = async (userIdStr?: string) => {
+        const targetId = userIdStr || user?.id;
+        if (!targetId) return;
+
         try {
             const { data, error } = await supabase
-                .from('system_config')
+                .from('users')
                 .select('balance')
-                .eq('id', 1)
+                .eq('id', targetId)
                 .single();
 
             if (data) {
-                setBalance(data.balance);
+                const currentBalance = data.balance || 0; // Handle null/undefined
+                setBalance(currentBalance);
                 // LOGIKA UTAMA: Jika saldo < 40.000, KUNCI APLIKASI
-                if (data.balance < 40000) {
+                if (currentBalance < 40000) {
                     setIsLocked(true);
                 } else {
                     setIsLocked(false);
@@ -107,7 +111,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const lastActivity = localStorage.getItem('bluepos_last_activity');
             const IDLE_TIMEOUT = 2 * 60 * 60 * 1000;
 
+            let parsedUser: User | null = null;
             if (storedUser) {
+                try {
+                    parsedUser = JSON.parse(storedUser);
+                } catch (e) {
+                    localStorage.removeItem('bluepos_user');
+                }
+            }
+
+            if (parsedUser) {
                 // Cek apakah sesi sudah expired?
                 if (lastActivity && (Date.now() - parseInt(lastActivity) > IDLE_TIMEOUT)) {
                     console.log("Session expired on load");
@@ -115,18 +128,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     localStorage.removeItem('bluepos_last_activity');
                     setUser(null);
                 } else {
-                    try {
-                        setUser(JSON.parse(storedUser));
-                        // Update activity timestamp saat load berhasil
-                        localStorage.setItem('bluepos_last_activity', Date.now().toString());
-                    } catch (e) {
-                        localStorage.removeItem('bluepos_user');
-                    }
+                    setUser(parsedUser);
+                    // Update activity timestamp saat load berhasil
+                    localStorage.setItem('bluepos_last_activity', Date.now().toString());
+                    // 2. Cek Saldo Database Realtime untuk user yang baru di-load
+                    await checkSystemBalance(parsedUser.id);
                 }
             }
-
-            // 2. Cek Saldo Database Realtime
-            await checkSystemBalance();
 
             setIsLoading(false);
         };
@@ -134,13 +142,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         initAuth();
     }, []);
 
-    // Realtime Listener for Balance
+    // Realtime Listener for Balance (Users Table)
     useEffect(() => {
+        if (!user?.id) return;
+
         const channel = supabase
-            .channel('system_balance')
+            .channel(`balance_${user.id}`)
             .on(
                 'postgres_changes',
-                { event: 'UPDATE', schema: 'public', table: 'system_config' },
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'users',
+                    filter: `id=eq.${user.id}`
+                },
                 (payload) => {
                     const newBalance = payload.new.balance;
                     if (newBalance !== undefined) {
@@ -154,13 +169,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => {
             supabase.removeChannel(channel);
         };
-    }, []);
+    }, [user?.id]);
 
     const login = async (phone: string, pin: string) => {
         setIsLoading(true);
         try {
-            await checkSystemBalance();
-
             // Gunakan AuthService yang baru (Support Lazy Migration PIN)
             const result = await AuthService.login(phone, pin);
 
@@ -180,6 +193,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(userData);
             localStorage.setItem('bluepos_user', JSON.stringify(userData));
             localStorage.setItem('bluepos_last_activity', Date.now().toString());
+
+            // Cek saldo user ini
+            await checkSystemBalance(userData.id);
+
             setIsLoading(false);
             return { success: true };
         } catch (err) {

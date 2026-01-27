@@ -22,7 +22,8 @@ export const KitchenService = {
     /**
      * Kitchen: Fetch Active Orders (Pending, Cooking, Ready)
      */
-    async fetchActiveOrders() {
+    async fetchActiveOrders(ownerId: string) {
+        if (!ownerId) return [];
         const { data, error } = await supabase
             .from('transactions')
             .select(`
@@ -32,6 +33,7 @@ export const KitchenService = {
                     products (name)
                 )
             `)
+            .eq('owner_id', ownerId)
             .in('status', ['pending', 'cooking', 'ready'])
             .order('date', { ascending: true });
 

@@ -17,7 +17,9 @@ export interface DashboardData {
 }
 
 export const DashboardService = {
-    async fetchDashboardData(): Promise<DashboardData> {
+    async fetchDashboardData(ownerId: string): Promise<DashboardData> {
+        if (!ownerId) throw new Error("Owner ID required");
+
         const today = new Date();
         const todayStart = new Date(today); todayStart.setHours(0, 0, 0, 0);
         const todayEnd = new Date(today); todayEnd.setHours(23, 59, 59, 999);
@@ -26,6 +28,7 @@ export const DashboardService = {
         const { data: todayTrx } = await supabase
             .from('transactions')
             .select('*')
+            .eq('owner_id', ownerId)
             .gte('date', todayStart.toISOString())
             .lte('date', todayEnd.toISOString())
             .eq('status', 'paid');
@@ -48,6 +51,7 @@ export const DashboardService = {
         const { data: weekTrx } = await supabase
             .from('transactions')
             .select('date, total_amount')
+            .eq('owner_id', ownerId)
             .gte('date', sevenDaysAgo.toISOString())
             .eq('status', 'paid');
 
@@ -70,6 +74,7 @@ export const DashboardService = {
         const { data: salesLogs } = await supabase
             .from('transactions')
             .select('*')
+            .eq('owner_id', ownerId)
             .eq('status', 'paid')
             .order('date', { ascending: false })
             .limit(20);
@@ -78,6 +83,7 @@ export const DashboardService = {
         const { data: topupLogs } = await supabase
             .from('topup_transactions')
             .select('*')
+            .eq('owner_id', ownerId)
             .eq('status', 'paid')
             .order('created_at', { ascending: false })
             .limit(20);
@@ -85,6 +91,7 @@ export const DashboardService = {
         const { data: usageLogs } = await supabase
             .from('transactions')
             .select('*')
+            .eq('owner_id', ownerId)
             .eq('status', 'paid')
             .order('date', { ascending: false })
             .limit(20);
@@ -101,26 +108,30 @@ export const DashboardService = {
             });
         });
         usageLogs?.forEach((log) => {
-            const orderIdShort = log.order_id ? log.order_id.substring(0, 4) : '???';
+            const orderIdShort = log.id ? log.id.substring(0, 8) : '???';
             combinedHistory.push({
                 id: `use-${log.id}`,
                 type: 'out',
                 amount: 500,
                 date: log.date,
-                description: `Biaya Order #${orderIdShort}`,
+                description: `Biaya Transaksi #${orderIdShort}`,
                 status: 'Terpotong'
             });
         });
 
-        // 5. CURRENT BALANCE
-        const { data: config } = await supabase.from('system_config').select('balance').single();
+        // 5. CURRENT BALANCE (From USERS table)
+        const { data: userData } = await supabase
+            .from('users')
+            .select('balance')
+            .eq('id', ownerId)
+            .single();
 
         return {
             stats,
             weeklySales: chartData,
             recentSales: salesLogs || [],
             historyToken: combinedHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-            tokenBalance: config?.balance || 0
+            tokenBalance: userData?.balance || 0
         };
     }
 };

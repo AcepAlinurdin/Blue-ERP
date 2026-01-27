@@ -11,7 +11,7 @@ const EDGE_FUNCTION_URL = "https://lwgdqaujnkyldbzxunak.supabase.co/functions/v1
 
 export default function TopUp() {
     const navigate = useNavigate();
-    const { refreshBalance } = useAuth();
+    const { refreshBalance, user } = useAuth(); // Destructure user here
     const { showToast } = useToast();
     const [amount, setAmount] = useState<string>('');
     const [loading, setLoading] = useState(false);
@@ -48,7 +48,8 @@ export default function TopUp() {
 
         try {
             // A. Buat Transaksi di Database Supabase (Status: Pending) via Service
-            const trx = await TransactionService.createTopUp(nominal);
+            if (!user?.id) throw new Error("User tidak ditemukan");
+            const trx = await TransactionService.createTopUp(nominal, user.id);
 
             // B. Generate Order ID yang PENDEK (Solusi Error 'Too Long')
             // Format: TOPUP-8CharUUID-Timestamp (Total ~26 karakter)

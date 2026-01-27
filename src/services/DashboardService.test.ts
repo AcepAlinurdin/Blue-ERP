@@ -16,41 +16,35 @@ vi.mock('@/lib/supabase', () => ({
 describe('DashboardService', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        // Default Mock Return Structure: Chainable
-        mockSelect.mockImplementation(() => ({
-            gte: vi.fn(() => ({
-                lte: vi.fn(() => ({
-                    eq: vi.fn(() => ({
-                        data: [{ total_amount: 50000 }, { total_amount: 50000 }], // 100k total
-                    })),
-                })),
-                eq: vi.fn(() => ({
-                    // Weekly
-                    data: []
-                }))
-            })),
-            eq: vi.fn(() => ({
-                order: vi.fn(() => ({
-                    limit: vi.fn(() => ({ data: [] }))
-                })),
-                data: []
-            })),
-            single: vi.fn(() => ({ data: { balance: 99000 } }))
-        }));
+
+        const smartChain = {
+            eq: vi.fn().mockReturnThis(),
+            gte: vi.fn().mockReturnThis(),
+            lte: vi.fn().mockReturnThis(),
+            order: vi.fn().mockReturnThis(),
+            limit: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { balance: 99000 } }),
+            then: (resolve: any) => resolve({
+                data: [
+                    { total_amount: 50000, date: new Date().toISOString() },
+                    { total_amount: 50000, date: new Date().toISOString() }
+                ]
+            })
+        };
+
+        mockSelect.mockReturnValue(smartChain);
     });
 
     it('fetches dashboard data', async () => {
-        // Specific Mock for this test if needed, or rely on defaults above
-        // We just wan to ensure it runs without error and calls supabase
+        try {
+            const data = await DashboardService.fetchDashboardData('user-123');
 
-        const data = await DashboardService.fetchDashboardData();
-
-        expect(supabase.from).toHaveBeenCalledWith('transactions');
-        expect(data).toBeDefined();
-        // Since we mocked 2 transactions of 50k, omzet should be 100k
-        // Note: The mock chaining logic above is simplified, actual flow calls supabase multiple times.
-        // For a true unit test, we'd need more specific mocks per call. 
-        // But for "Minimum Viable" ensure it executes:
-        expect(data.tokenBalance).toBe(99000);
+            expect(supabase.from).toHaveBeenCalledWith('transactions');
+            expect(data).toBeDefined();
+            expect(data.tokenBalance).toBe(99000);
+        } catch (error) {
+            console.error('Test Failed With Error:', error);
+            throw error;
+        }
     });
 });

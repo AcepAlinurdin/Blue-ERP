@@ -1,13 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ProductService, Product } from '@/services/ProductService'; // Adjust path if needed
+import { ProductService, Product } from '@/services/ProductService';
+import { useAuth } from '@/store/authContext';
 
 /**
  * Hook to fetch all products
  */
 export function useProducts() {
+    const { user } = useAuth();
+
     return useQuery({
-        queryKey: ['products'],
-        queryFn: () => ProductService.getAllProducts(),
+        queryKey: ['products', user?.id], // Add user.id to queryKey for isolation
+        queryFn: () => ProductService.getAllProducts(user?.id || ''),
+        enabled: !!user?.id // Only fetch if user is logged in
     });
 }
 
@@ -15,10 +19,13 @@ export function useProducts() {
  * Hook to fetch products by category
  */
 export function useProductsByCategory(category: string) {
+    const { user } = useAuth();
+
     return useQuery({
-        queryKey: ['products', 'category', category],
-        queryFn: () => ProductService.getAllProducts(), // Ideally filter on server side/service, but optimizing for now
-        select: (data) => data.filter((p: any) => p.category === category)
+        queryKey: ['products', 'category', category, user?.id],
+        queryFn: () => ProductService.getAllProducts(user?.id || ''),
+        select: (data) => data.filter((p: any) => p.category === category),
+        enabled: !!user?.id
     });
 }
 
@@ -27,9 +34,10 @@ export function useProductsByCategory(category: string) {
  */
 export function useProductMutations() {
     const queryClient = useQueryClient();
+    const { user } = useAuth();
 
     const createProduct = useMutation({
-        mutationFn: (newProduct: any) => ProductService.createProduct(newProduct),
+        mutationFn: (newProduct: any) => ProductService.createProduct({ ...newProduct, owner_id: user?.id }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['products'] });
         },
@@ -51,7 +59,11 @@ export function useProductMutations() {
 
     // Helper for bulk ingredients
     const bulkCreateIngredients = useMutation({
-        mutationFn: (ingredients: Partial<Product>[]) => ProductService.bulkCreateIngredients(ingredients),
+        mutationFn: (ingredients: Partial<Product>[]) => {
+            const ingredientsWithOwner = ingredients.map(i => ({ ...i, owner_id: user?.id }));
+            // @ts-ignore
+            return ProductService.bulkCreateIngredients(ingredientsWithOwner);
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['products'] });
         }

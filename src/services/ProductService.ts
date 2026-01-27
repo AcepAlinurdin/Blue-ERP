@@ -16,12 +16,14 @@ export interface Product {
 
 export const ProductService = {
     /**
-     * Fetch all active products
+     * Fetch all active products for a specific owner
      */
-    async getAllProducts() {
+    async getAllProducts(ownerId: string) {
+        if (!ownerId) return [];
         const { data, error } = await supabase
             .from('products')
             .select('*')
+            .eq('owner_id', ownerId)
             .order('name');
 
         if (error) throw error;
@@ -29,14 +31,15 @@ export const ProductService = {
     },
 
     /**
-     * Create a new product (with duplicate name check)
+     * Create a new product (with duplicate name check per owner)
      */
-    async createProduct(product: Omit<Product, 'id'>) {
+    async createProduct(product: Omit<Product, 'id'> & { owner_id: string }) {
         // Check for duplicates
         const { data: existing } = await supabase
             .from('products')
             .select('id')
             .eq('name', product.name)
+            .eq('owner_id', product.owner_id)
             .single();
 
         if (existing) {
@@ -84,11 +87,8 @@ export const ProductService = {
     /**
      * Bulk create ingredients (for "Belanja Stok")
      */
-    async bulkCreateIngredients(ingredients: Partial<Product>[]) {
+    async bulkCreateIngredients(ingredients: (Partial<Product> & { owner_id: string })[]) {
         if (ingredients.length === 0) return [];
-
-        // Note: For simplicity, we insert directly. Ideally, we should check duplicates batch-wise or use upsert.
-        // Using upsert based on name might be risky if IDs differ, so simple insert for now (assuming new items).
 
         const { data, error } = await supabase
             .from('products')

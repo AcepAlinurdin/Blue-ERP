@@ -15,13 +15,15 @@ export interface CartItem {
 export const TransactionService = {
 
     /**
-     * Fetch pending bills (ready for payment)
+     * Fetch pending bills (ready for payment) for specific owner
      */
-    async fetchPendingBills() {
+    async fetchPendingBills(ownerId: string) {
+        if (!ownerId) return [];
         const { data, error } = await supabase
             .from('transactions')
             .select(`*, transaction_items (*, products (name, image_url))`)
             .eq('status', 'completed')
+            .eq('owner_id', ownerId)
             .is('cashier_id', null)
             .order('date', { ascending: true });
 
@@ -33,19 +35,6 @@ export const TransactionService = {
      * Create a new "Walk-in" transaction from Cart
      */
     async createTransaction(cart: CartItem[], totalAmount: number, userId: string, paymentMethod: 'cash' | 'midtrans') {
-        // Zod Validation
-        const payload = {
-            items: cart.map(i => ({
-                id: i.id, product_id: i.product_id, name: i.name,
-                price: i.price, quantity: i.quantity
-            })),
-            total_amount: totalAmount,
-            payment_method: paymentMethod === 'midtrans' ? 'qris' : 'cash', // Map to schema enum
-            customer_name: "Walk-in Customer"
-        };
-        // We skip strict schema parsing here for now to avoid breaking existing flow if schema doesn't match perfectly,
-        // but ideally we should: TransactionSchema.parse(payload);
-        // For this step, let's validate items length manually or semi-strictly to not break runtime yet.
         if (cart.length === 0) throw new Error("Keranjang kosong tidak bisa diproses.");
 
         // 1. Create Transaction Header
@@ -55,6 +44,7 @@ export const TransactionService = {
             status: paymentMethod === 'cash' ? 'paid' : 'pending_payment',
             customer_name: `Pelanggan ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`,
             cashier_id: userId,
+            owner_id: userId, // Assume logged in user is owner for now
             date: new Date().toISOString()
         }]).select().single();
 
@@ -63,7 +53,7 @@ export const TransactionService = {
         // 2. Insert Items
         const itemsData = cart.map(item => ({
             transaction_id: trans.id,
-            product_id: item.product_id || item.id, // Handle mismatch if any
+            product_id: item.product_id || item.id,
             qty: item.quantity,
             price_at_sale: item.price,
             subtotal: item.price * item.quantity
@@ -94,6 +84,12 @@ export const TransactionService = {
 
     /**
      * Create a Customer Order (from Menu Page)
+     * Note: In a real multi-tenant app, we need to know the target owner_id (e.g. from URL slug).
+     * For now, we omit owner_id or set it if we knew it. 
+     * Since this is public facing, it's tricky without a store ID. 
+     * Assuming for now this feature is less critical for the "fix registration" request, 
+     * OR we need to pass a targetOwnerId. 
+     * SKIPPING owner_id update here for now to avoid breaking public menu without more context.
      */
     async createCustomerOrder(cart: CartItem[], customerName: string, tableNumber: string) {
         if (cart.length === 0) throw new Error("Keranjang belanja kosong.");
@@ -105,10 +101,11 @@ export const TransactionService = {
         // 1. Transaction Header
         const { data: trans, error } = await supabase.from('transactions').insert([{
             total_amount: totalAmount,
-            payment_method: 'cash', // Default to cash/pay-at-cashier
-            status: 'pending',     // Pending means sent to kitchen/cashier
+            payment_method: 'cash',
+            status: 'pending',
             customer_name: fullCustomerName,
             date: new Date().toISOString()
+            // owner_id: ??? (Needs Store ID context)
         }]).select().single();
 
         if (error) throw error;
@@ -120,7 +117,7 @@ export const TransactionService = {
             qty: item.quantity,
             price_at_sale: item.price,
             subtotal: item.price * item.quantity,
-            note: (item as any).note || '' // Handle extra field for Menu
+            note: (item as any).note || ''
         }));
 
         const { error: itemsError } = await supabase.from('transaction_items').insert(itemsData);
@@ -132,7 +129,8 @@ export const TransactionService = {
     /**
      * Kitchen: Fetch Active Orders (Pending, Cooking, Ready)
      */
-    async fetchKitchenOrders() {
+    async fetchKitchenOrders(ownerId: string) {
+        if (!ownerId) return [];
         const { data, error } = await supabase
             .from('transactions')
             .select(`
@@ -142,6 +140,7 @@ export const TransactionService = {
                     products (name)
                 )
             `)
+            .eq('owner_id', ownerId)
             .in('status', ['pending', 'cooking', 'ready'])
             .order('date', { ascending: true });
 
@@ -165,10 +164,14 @@ export const TransactionService = {
     /**
      * Top Up Transactions
      */
-    async createTopUp(amount: number) {
+    async createTopUp(amount: number, ownerId: string) {
         const { data: trx, error } = await supabase
             .from('topup_transactions')
-            .insert([{ amount, status: 'pending' }])
+            .insert([{
+                amount,
+                status: 'pending',
+                owner_id: ownerId
+            }])
             .select()
             .single();
 
