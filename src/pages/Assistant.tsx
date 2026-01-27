@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
-import { Bot, Send, User, Sparkles } from 'lucide-react';
+import { Bot, Send, User, Sparkles, Loader2 } from 'lucide-react';
 import { chatWithBusinessData } from '@/lib/gemini';
+import { supabase } from '@/lib/supabase'; // Pastikan import supabase ada
 import './Assistant.css';
 
 interface Message {
@@ -25,6 +26,79 @@ export default function Assistant() {
         scrollToBottom();
     }, [messages]);
 
+    // --- FUNGSI BARU: Ambil Data Real dari Supabase ---
+    const getRealBusinessData = async () => {
+        const today = new Date();
+        const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
+        const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
+
+        try {
+            // 1. Ambil Penjualan Hari Ini (Omzet & Jumlah Transaksi)
+            const { data: transactions } = await supabase
+                .from('transactions')
+                .select('total_amount')
+                .eq('status', 'paid')
+                .gte('date', startOfDay)
+                .lte('date', endOfDay);
+
+            const omzetToday = transactions?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
+            const txCount = transactions?.length || 0;
+
+            // 2. Ambil Stok Menipis (Misal di bawah 5)
+            const { data: lowStockData } = await supabase
+                .from('products')
+                .select('name, stock')
+                .lt('stock', 5)
+                .limit(10); // Ambil maksimal 10 barang biar prompt tidak kepenuhan
+
+            const lowStockItems = lowStockData?.map(p => `${p.name} (Sisa: ${p.stock})`) || [];
+
+            // 3. Cari Produk Terlaris Hari Ini
+            // Kita join transaction_items dengan transactions untuk filter tanggal
+            const { data: soldItems } = await supabase
+                .from('transaction_items')
+                .select(`
+                    qty,
+                    products (name),
+                    transactions!inner (date, status)
+                `)
+                .eq('transactions.status', 'paid')
+                .gte('transactions.date', startOfDay)
+                .lte('transactions.date', endOfDay);
+
+            // Hitung manual ranking produk (Client side aggregation)
+            const productSales: Record<string, number> = {};
+            soldItems?.forEach((item: any) => {
+                const name = item.products?.name || 'Produk Terhapus';
+                productSales[name] = (productSales[name] || 0) + item.qty;
+            });
+
+            // Sort dari yang terbesar
+            const sortedProducts = Object.entries(productSales).sort(([, a], [, b]) => b - a);
+            const topProduct = sortedProducts.length > 0
+                ? `${sortedProducts[0][0]} (${sortedProducts[0][1]} terjual)`
+                : "Belum ada penjualan";
+
+            // Return data siap pakai untuk AI
+            return {
+                tanggal_laporan: new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+                omzet_hari_ini: `Rp ${omzetToday.toLocaleString('id-ID')}`,
+                jumlah_transaksi: txCount,
+                produk_paling_laris_hari_ini: topProduct,
+                stok_menipis: lowStockItems.length > 0 ? lowStockItems : ["Aman, semua stok > 5"],
+                catatan_sistem: "Data diambil real-time dari database."
+            };
+
+        } catch (error) {
+            console.error("Gagal mengambil data database:", error);
+            // Fallback jika database error, supaya AI tidak crash
+            return {
+                status: "Error mengambil data database",
+                error_detail: error
+            };
+        }
+    };
+
     const handleSend = async () => {
         if (!input.trim()) return;
 
@@ -39,17 +113,15 @@ export default function Assistant() {
         setInput('');
         setIsLoading(true);
 
-        // Mock Context Data
-        const contextData = {
-            date: new Date().toLocaleDateString('id-ID'),
-            omzet_today: 1500000,
-            transaction_count: 24,
-            top_product: "Nasi Goreng Spesial",
-            low_stock: ["Kerupuk Putih"],
-        };
-
         try {
-            const response = await chatWithBusinessData(input, contextData);
+            // 1. Ambil data REAL dulu dari database
+            const realContextData = await getRealBusinessData();
+
+            console.log("Context Data dikirim ke AI:", realContextData); // Debugging di console
+
+            // 2. Kirim ke AI (Gemini)
+            const response = await chatWithBusinessData(input, realContextData);
+
             const aiMessage: Message = {
                 id: (Date.now() + 1).toString(),
                 text: response,
@@ -57,11 +129,12 @@ export default function Assistant() {
                 timestamp: new Date()
             };
             setMessages(prev => [...prev, aiMessage]);
+
         } catch (error) {
             console.error('Chat Error:', error);
             const errorMessage: Message = {
                 id: (Date.now() + 1).toString(),
-                text: "Maaf, saya sedang mengalami gangguan. Coba lagi nanti ya.",
+                text: "Maaf, ada kendala koneksi ke database atau AI. Silakan coba lagi.",
                 sender: 'ai',
                 timestamp: new Date()
             };
@@ -86,8 +159,8 @@ export default function Assistant() {
                         <Bot className="h-6 w-6" />
                     </div>
                     <div className="assistant-details">
-                        <h1>Asisten Cerdas</h1>
-                        <p><span className="status-dot"></span> Online</p>
+                        <h1>Asisten Bisnis (Live Data)</h1>
+                        <p><span className="status-dot"></span> Terhubung ke Database</p>
                     </div>
                 </div>
             </header>
@@ -99,18 +172,23 @@ export default function Assistant() {
                         <div className="bg-slate-100 p-4 rounded-full mb-4">
                             <Sparkles className="h-8 w-8 text-blue-500" />
                         </div>
-                        <h3 className="font-bold text-slate-700 text-lg">Halo! Ada yang bisa saya bantu?</h3>
-                        <p className="text-sm max-w-xs">Saya bisa bantu analisis penjualan, cek stok, atau kasih saran bisnis.</p>
+                        <h3 className="font-bold text-slate-700 text-lg">Halo! Saya siap menganalisa data toko Anda.</h3>
+                        <p className="text-sm max-w-xs text-slate-500">
+                            Saya akan membaca transaksi dan stok secara langsung dari database hari ini.
+                        </p>
 
                         <div className="suggestion-chips">
                             <button className="suggestion-chip" onClick={() => handleSuggestion("Berapa omzet hari ini?")}>
-                                💰 Berapa omzet hari ini?
+                                💰 Omzet Hari Ini
                             </button>
-                            <button className="suggestion-chip" onClick={() => handleSuggestion("Produk apa yang paling laris?")}>
-                                🔥 Produk terlaris?
+                            <button className="suggestion-chip" onClick={() => handleSuggestion("Apa produk paling laku hari ini?")}>
+                                🔥 Produk Terlaris
                             </button>
-                            <button className="suggestion-chip" onClick={() => handleSuggestion("Stok apa yang mau habis?")}>
-                                📦 Cek stok menipis
+                            <button className="suggestion-chip" onClick={() => handleSuggestion("Ada stok yang mau habis?")}>
+                                📦 Cek Stok Kritis
+                            </button>
+                            <button className="suggestion-chip" onClick={() => handleSuggestion("Buatkan ringkasan penjualan hari ini")}>
+                                📊 Ringkasan Harian
                             </button>
                         </div>
                     </div>
@@ -131,17 +209,15 @@ export default function Assistant() {
                         </div>
                     ))
                 )}
+
                 {isLoading && (
                     <div className="message-wrapper ai">
                         <div className="message-avatar ai">
                             <Bot className="h-5 w-5" />
                         </div>
-                        <div className="message-bubble">
-                            <div className="loading-indicator">
-                                <div className="loading-dot"></div>
-                                <div className="loading-dot"></div>
-                                <div className="loading-dot"></div>
-                            </div>
+                        <div className="message-bubble flex items-center gap-3">
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                            <span className="text-sm text-slate-500">Sedang membaca database...</span>
                         </div>
                     </div>
                 )}
@@ -152,7 +228,7 @@ export default function Assistant() {
             <div className="input-area">
                 <Input
                     className="chat-input"
-                    placeholder="Ketik pesan anda..."
+                    placeholder="Tanya soal penjualan, stok, atau analisa..."
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSend()}

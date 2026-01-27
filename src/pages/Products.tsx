@@ -118,27 +118,47 @@ export default function Products() {
         }
     };
 
+    const [showAddMenu, setShowAddMenu] = useState(false); // State drop-down
+
     // --- HANDLERS UTAMA ---
     const handleAddClick = () => {
+        // Default behavior for Product tab
+        if (activeTab === 'product') {
+            setEditingId(null);
+            setImageFile(null);
+            setRecipe([]);
+            setFormData({ name: '', category: '', price: 0, cost: 0, stock: 0, min_stock: 0, unit: 'pcs', image_url: '' });
+            setIsDialogOpen(true);
+        } else {
+            // For Ingredient, toggle menu
+            setShowAddMenu(!showAddMenu);
+        }
+    };
+
+    // Handler for Manual Add (Ingredient)
+    const handleManualAddIngredient = () => {
         setEditingId(null);
-        setImageFile(null);
-        setRecipe([]); // Reset resep
-        setFormData({ name: '', category: '', price: 0, cost: 0, stock: 0, min_stock: 0, unit: 'pcs', image_url: '' });
+        setBulkIngredients([{ name: '', stock: 0, min_stock: 0, cost: 0, unit: 'kg' }]); // Reset default
         setIsDialogOpen(true);
+        setShowAddMenu(false);
+    };
+
+    // Handler for triggering Scan
+    const handleTriggerScan = () => {
+        receiptInputRef.current?.click();
+        setShowAddMenu(false);
     };
 
     const handleEditClick = async (item: any) => {
         setEditingId(item.id);
         setImageFile(null);
-        setRecipe([]); // Reset dulu
+        setRecipe([]);
 
-        // Isi Form
         setFormData({
             name: item.name, category: item.category, price: item.price || 0, cost: item.cost || 0,
             stock: item.stock, min_stock: item.min_stock, unit: item.unit || 'pcs', image_url: item.image_url || ''
         });
 
-        // Ambil Resep jika Produk
         if (activeTab === 'product') {
             await fetchRecipe(item.id);
         }
@@ -146,25 +166,21 @@ export default function Products() {
         setIsDialogOpen(true);
     };
 
-    // --- LOGIC TAMBAH BAHAN KE RESEP ---
     const addIngredientToRecipe = () => {
         if (!selectedIngredientId) return;
-
-        // Cek duplikat
         if (recipe.find(r => r.ingredient_id === selectedIngredientId)) {
             showToast("Bahan sudah ada di resep", 'error');
             return;
         }
-
         const ingredientData = allIngredients.find(i => i.id === selectedIngredientId);
         if (ingredientData) {
             setRecipe([...recipe, {
                 ingredient_id: selectedIngredientId,
                 ingredient_name: ingredientData.name,
                 unit: ingredientData.unit,
-                amount: 1 // Default 1
+                amount: 1
             }]);
-            setSelectedIngredientId(""); // Reset dropdown
+            setSelectedIngredientId("");
         }
     };
 
@@ -180,12 +196,9 @@ export default function Products() {
         setRecipe(newRecipe);
     };
 
-    // --- SIMPAN DATA (SAVE) ---
     const handleSave = async () => {
         try {
-            // ... Logic Bulk Insert Ingredients (Sama seperti sebelumnya) ...
             if (activeTab === 'ingredient' && !editingId) {
-                /* Logic Bulk Insert sama */
                 const payload = bulkIngredients.map(item => ({ name: item.name, category: 'Bahan', stock: Number(item.stock), min_stock: Number(item.min_stock), cost: Number(item.cost), unit: item.unit }));
                 await supabase.from('ingredients').insert(payload);
                 showToast("Berhasil!", 'success'); fetchData(); setIsDialogOpen(false); return;
@@ -193,7 +206,6 @@ export default function Products() {
 
             if (!formData.name) { showToast("Nama wajib diisi!", 'error'); return; }
 
-            // Upload Image Logic (Sama)
             let finalImageUrl = formData.image_url;
             if (imageFile) {
                 const fileName = `${Date.now()}.${imageFile.name.split('.').pop()}`;
@@ -204,7 +216,6 @@ export default function Products() {
                 }
             }
 
-            // Prepare Payload
             let productId = editingId;
             const tableName = activeTab === 'product' ? 'products' : 'ingredients';
             const payload: any = activeTab === 'product'
@@ -213,7 +224,6 @@ export default function Products() {
 
             if (!editingId && activeTab === 'product') payload.sku = `SKU-${Date.now()}`;
 
-            // 1. Simpan Produk/Bahan Utama
             if (editingId) {
                 await supabase.from(tableName).update(payload).eq('id', editingId);
             } else {
@@ -222,12 +232,8 @@ export default function Products() {
                 if (activeTab === 'product') productId = data.id;
             }
 
-            // 2. Simpan RESEP (Hanya jika Produk)
             if (activeTab === 'product' && productId) {
-                // Hapus resep lama dulu biar bersih
                 await supabase.from('product_recipes').delete().eq('product_id', productId);
-
-                // Masukkan resep baru
                 if (recipe.length > 0) {
                     const recipePayload = recipe.map(r => ({
                         product_id: productId,
@@ -249,15 +255,12 @@ export default function Products() {
         }
     };
 
-    // ... Logic AI Scanner, File Select, Delete (Sama seperti sebelumnya) ...
-    // (Agar kode tidak terlalu panjang, bagian AI scanner dan helper function lainnya dianggap ada/sama seperti kode sebelumnya)
     const handleFileSelect = (e: any) => { if (e.target.files?.[0]) setImageFile(e.target.files[0]); };
     const handleDelete = async (id: string) => { if (!confirm("Hapus?")) return; await supabase.from(activeTab === 'product' ? 'products' : 'ingredients').delete().eq('id', id); fetchData(); };
     const addBulkRow = () => setBulkIngredients([...bulkIngredients, { name: '', stock: 0, min_stock: 0, cost: 0, unit: 'kg' }]);
     const removeBulkRow = (i: number) => setBulkIngredients(bulkIngredients.filter((_, idx) => idx !== i));
     const updateBulkRow = (i: number, f: string, v: any) => { const n = [...bulkIngredients]; (n[i] as any)[f] = v; setBulkIngredients(n); };
 
-    // AI SCANNER HANDLER
     const handleReceiptScan = async (e: any) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -267,21 +270,18 @@ export default function Products() {
             const data = await extractReceiptData(file);
 
             if (data.Items && Array.isArray(data.Items)) {
-                // Map AI result to Bulk Ingredients format
                 const newIngredients = data.Items.map((item: any) => ({
                     name: item.name || 'Unknown',
                     category: 'Bahan',
                     stock: Number(item.qty) || 0,
-                    min_stock: 5, // Default min stock
+                    min_stock: 5,
                     cost: Number(item.price) || 0,
                     unit: item.unit || 'pcs'
                 }));
 
                 setBulkIngredients(newIngredients);
-
-                // Open Modal in Bulk Mode
                 setEditingId(null);
-                setFormData({ ...formData, name: '' }); // Reset single form
+                setFormData({ ...formData, name: '' });
                 setIsDialogOpen(true);
                 showToast(`Berhasil scan nota! Ditemukan ${newIngredients.length} item.`, 'success');
             } else {
@@ -299,18 +299,48 @@ export default function Products() {
     const filteredItems = items.filter((item: any) => item.name.toLowerCase().includes(search.toLowerCase()));
     const isBulkMode = activeTab === 'ingredient' && !editingId;
 
+
     return (
-        <div className="products-container">
-            {/* HEADER & TABS SAMA */}
+        <div className="products-container" onClick={() => showAddMenu && setShowAddMenu(false)}>
+            {/* HEADER & TABS */}
             <header className="products-header">
                 <div className="header-title-wrapper">
                     <div className="header-icon-box">{activeTab === 'product' ? <ChefHat size={24} /> : <Box size={24} />}</div>
                     <div><h1 className="header-title">Manajemen Stok</h1></div>
                 </div>
-                <div className="flex gap-2">
-                    {/* BUTTON SCAN NOTA (khusus tab ingredient) */}
-                    {activeTab === 'ingredient' && (
+
+                {/* ACTION BUTTON (Split or Single) */}
+                <div className="relative">
+                    {activeTab === 'ingredient' ? (
                         <>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); setShowAddMenu(!showAddMenu); }}
+                                className="add-btn"
+                            >
+                                <Plus size={18} /> Tambah
+                            </button>
+
+                            {/* DROPDOWN MENU */}
+                            {showAddMenu && (
+                                <div className="absolute top-full right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-200">
+                                    <button
+                                        onClick={handleManualAddIngredient}
+                                        className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2"
+                                    >
+                                        <Edit size={16} className="text-blue-500" /> Input Manual
+                                    </button>
+                                    <button
+                                        onClick={handleTriggerScan}
+                                        disabled={isScanning}
+                                        className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2 border-t border-slate-50"
+                                    >
+                                        {isScanning ? <Loader2 size={16} className="animate-spin text-emerald-500" /> : <ScanLine size={16} className="text-emerald-500" />}
+                                        Scan Nota AI
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Hidden Input for Scan */}
                             <input
                                 type="file"
                                 accept="image/*"
@@ -318,27 +348,19 @@ export default function Products() {
                                 className="hidden"
                                 onChange={handleReceiptScan}
                             />
-                            <button
-                                onClick={() => receiptInputRef.current?.click()}
-                                disabled={isScanning}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors disabled:opacity-50"
-                            >
-                                {isScanning ? <Loader2 className="animate-spin" size={18} /> : <ScanLine size={18} />}
-                                Scan Nota AI
-                            </button>
                         </>
+                    ) : (
+                        <button onClick={handleAddClick} className="add-btn"><Plus size={18} /> Tambah</button>
                     )}
-                    <button onClick={handleAddClick} className="add-btn"><Plus size={18} /> Tambah</button>
                 </div>
             </header>
 
             <div className="products-content">
+                {/* ... (Tabs & Search remain same) ... */}
                 <div className="tabs-container">
                     <button onClick={() => setActiveTab('product')} className={`tab-btn ${activeTab === 'product' ? 'active' : ''}`}>Menu Jual</button>
                     <button onClick={() => setActiveTab('ingredient')} className={`tab-btn ${activeTab === 'ingredient' ? 'active' : ''}`}>Bahan Baku</button>
                 </div>
-
-                {/* SEARCH & GRID SAMA */}
                 <div className="search-section"><div className="search-input-box"><Search className="search-icon" /><input value={search} onChange={e => setSearch(e.target.value)} className="pos-search-input" placeholder="Cari..." /></div></div>
 
                 {loading ? <div className="text-center p-10">Loading...</div> : (
@@ -374,6 +396,7 @@ export default function Products() {
                         </div>
 
                         <div className="modal-body space-y-4">
+                            {/* ... (Product Form remains same) ... */}
                             {/* --- FORM PRODUK UTAMA --- */}
                             {activeTab === 'product' && !isBulkMode && (
                                 <>
@@ -437,23 +460,108 @@ export default function Products() {
                                 </>
                             )}
 
-                            {/* --- FORM BAHAN BAKU (BULK/SINGLE) --- */}
+                            {/* --- FORM BAHAN BAKU (BULK) with STICKY HEADER --- */}
                             {activeTab === 'ingredient' && (
                                 <div className="space-y-4">
-                                    {/* Input Bahan Baku Biasa (Sama seperti sebelumnya) */}
                                     {isBulkMode ? (
                                         <div className="space-y-2">
+                                            {/* STICKY HEADER */}
+                                            <div className="grid grid-cols-12 gap-2 sticky top-0 bg-white z-10 py-2 border-b font-semibold text-xs text-slate-600">
+                                                <div className="col-span-4">Nama Item</div>
+                                                <div className="col-span-2 text-center">Stok</div>
+                                                <div className="col-span-2 text-center">Satuan</div>
+                                                <div className="col-span-3">Harga Beli</div>
+                                                <div className="col-span-1"></div>
+                                            </div>
+
+                                            {/* ROWS */}
                                             {bulkIngredients.map((r, i) => (
-                                                <div key={i} className="flex gap-2"><Input value={r.name} onChange={e => updateBulkRow(i, 'name', e.target.value)} placeholder="Nama" /><Input className="w-20" type="number" value={r.stock} onChange={e => updateBulkRow(i, 'stock', e.target.value)} /><button onClick={() => removeBulkRow(i)}><Trash2 /></button></div>
+                                                <div key={i} className="grid grid-cols-12 gap-2 items-center animate-in slide-in-from-left-2 duration-200">
+                                                    <div className="col-span-4">
+                                                        <Input
+                                                            value={r.name}
+                                                            onChange={e => updateBulkRow(i, 'name', e.target.value)}
+                                                            placeholder="Nama"
+                                                            className="h-9 text-sm"
+                                                        />
+                                                    </div>
+                                                    <div className="col-span-2">
+                                                        <Input
+                                                            type="number"
+                                                            value={r.stock}
+                                                            onChange={e => updateBulkRow(i, 'stock', e.target.value)}
+                                                            className="h-9 text-sm text-center"
+                                                        />
+                                                    </div>
+                                                    <div className="col-span-2">
+                                                        <select
+                                                            value={r.unit}
+                                                            onChange={e => updateBulkRow(i, 'unit', e.target.value)}
+                                                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm"
+                                                        >
+                                                            <option value="kg">kg</option>
+                                                            <option value="gr">gr</option>
+                                                            <option value="pcs">pcs</option>
+                                                            <option value="liter">liter</option>
+                                                            <option value="pack">pack</option>
+                                                            <option value="btl">btl</option>
+                                                        </select>
+                                                    </div>
+                                                    <div className="col-span-3 relative">
+                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+                                                        <Input
+                                                            type="number"
+                                                            value={r.cost}
+                                                            onChange={e => updateBulkRow(i, 'cost', e.target.value)}
+                                                            className="h-9 text-sm pl-6"
+                                                        />
+                                                    </div>
+                                                    <div className="col-span-1 flex justify-center">
+                                                        <button onClick={() => removeBulkRow(i)} className="text-slate-400 hover:text-red-500 transition-colors">
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </div>
+                                                </div>
                                             ))}
-                                            <button onClick={addBulkRow} className="text-xs text-blue-600 font-bold">+ Tambah Baris</button>
+
+                                            <button onClick={addBulkRow} className="w-full py-2 mt-4 border-2 border-dashed border-slate-200 rounded-lg text-slate-500 hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-all text-sm font-medium">
+                                                + Tambah Baris Baru
+                                            </button>
                                         </div>
                                     ) : (
-                                        <div className="space-y-2">
-                                            <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Nama Bahan" />
-                                            <div className="flex gap-2">
-                                                <Input type="number" value={formData.stock} onChange={e => setFormData({ ...formData, stock: Number(e.target.value) })} placeholder="Stok" />
-                                                <Input value={formData.unit} onChange={e => setFormData({ ...formData, unit: e.target.value })} placeholder="Satuan" />
+                                        // SINGLE EDIT MODE (INGREDIENT)
+                                        <div className="space-y-4">
+                                            <div className="space-y-2">
+                                                <Label>Nama Bahan</Label>
+                                                <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Contoh: Tepung Terigu" />
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label>Stok Saat Ini</Label>
+                                                    <Input type="number" value={formData.stock} onChange={e => setFormData({ ...formData, stock: Number(e.target.value) })} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label>Satuan</Label>
+                                                    <select
+                                                        value={formData.unit}
+                                                        onChange={e => setFormData({ ...formData, unit: e.target.value })}
+                                                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3"
+                                                    >
+                                                        <option value="kg">kg</option>
+                                                        <option value="gr">gr</option>
+                                                        <option value="pcs">pcs</option>
+                                                        <option value="liter">liter</option>
+                                                        <option value="pack">pack</option>
+                                                        <option value="btl">btl</option>
+                                                    </select>
+                                                </div>
+                                                <div className="space-y-2 col-span-2">
+                                                    <Label>Harga Beli (Per Satuan)</Label>
+                                                    <div className="relative">
+                                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">Rp</span>
+                                                        <Input type="number" className="pl-8" value={formData.cost} onChange={e => setFormData({ ...formData, cost: Number(e.target.value) })} />
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     )}
@@ -463,7 +571,10 @@ export default function Products() {
 
                         <div className="simple-modal-footer">
                             <button onClick={() => setIsDialogOpen(false)} className="cancel-btn">Batal</button>
-                            <button onClick={handleSave} className="add-btn">Simpan</button>
+                            <button onClick={handleSave} className="add-btn">
+                                <Plus size={16} />
+                                Simpan Data
+                            </button>
                         </div>
                     </div>
                 </div>
