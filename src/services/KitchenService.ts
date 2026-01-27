@@ -24,21 +24,29 @@ export const KitchenService = {
      */
     async fetchActiveOrders(ownerId: string) {
         if (!ownerId) return [];
-        const { data, error } = await supabase
-            .from('transactions')
-            .select(`
-                id, date, status, customer_name,
-                transaction_items (
-                    id, product_id, qty, note,
-                    products (name)
-                )
-            `)
-            .eq('owner_id', ownerId)
-            .in('status', ['pending', 'cooking', 'ready'])
-            .order('date', { ascending: true });
+        try {
+            const { data, error } = await supabase
+                .from('transactions')
+                .select(`
+                    id, date, status, customer_name,
+                    transaction_items!fk_items_transaction (
+                        id, product_id, qty, note,
+                        products!fk_items_product (name)
+                    )
+                `)
+                .eq('owner_id', ownerId)
+                .in('status', ['pending', 'cooking', 'ready'])
+                .order('date', { ascending: false }); // Show newest orders first for better experience
 
-        if (error) throw error;
-        return data as unknown as KitchenOrder[];
+            if (error) {
+                console.error("Supabase Kitchen Fetch Error:", error);
+                throw error;
+            }
+            return data as unknown as KitchenOrder[];
+        } catch (err) {
+            console.error("KitchenService.fetchActiveOrders exception:", err);
+            throw err;
+        }
     },
 
     /**

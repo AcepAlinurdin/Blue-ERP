@@ -21,7 +21,7 @@ export const TransactionService = {
         if (!ownerId) return [];
         const { data, error } = await supabase
             .from('transactions')
-            .select(`*, transaction_items (*, products (name, image_url))`)
+            .select(`*, transaction_items!fk_items_transaction (*, products!fk_items_product (name, image_url))`)
             .eq('status', 'completed')
             .eq('owner_id', ownerId)
             .is('cashier_id', null)
@@ -91,7 +91,7 @@ export const TransactionService = {
      * OR we need to pass a targetOwnerId. 
      * SKIPPING owner_id update here for now to avoid breaking public menu without more context.
      */
-    async createCustomerOrder(cart: CartItem[], customerName: string, tableNumber: string) {
+    async createCustomerOrder(cart: CartItem[], customerName: string, tableNumber: string, targetOwnerId: string) {
         if (cart.length === 0) throw new Error("Keranjang belanja kosong.");
         if (!customerName || !tableNumber) throw new Error("Nama dan Nomor Meja wajib diisi.");
 
@@ -104,8 +104,8 @@ export const TransactionService = {
             payment_method: 'cash',
             status: 'pending',
             customer_name: fullCustomerName,
-            date: new Date().toISOString()
-            // owner_id: ??? (Needs Store ID context)
+            date: new Date().toISOString(),
+            owner_id: targetOwnerId // Set Owner ID so Kitchen can see it
         }]).select().single();
 
         if (error) throw error;
@@ -135,14 +135,14 @@ export const TransactionService = {
             .from('transactions')
             .select(`
                 id, date, status, customer_name,
-                transaction_items (
+                transaction_items!fk_items_transaction (
                     id, product_id, qty, note,
-                    products (name)
+                    products!fk_items_product (name)
                 )
             `)
             .eq('owner_id', ownerId)
             .in('status', ['pending', 'cooking', 'ready'])
-            .order('date', { ascending: true });
+            .order('date', { ascending: false }); // Newest First
 
         if (error) throw error;
         return data || [];

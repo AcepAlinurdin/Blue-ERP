@@ -16,9 +16,13 @@ interface CartItem {
 
 import { useToast } from '@/store/ToastContext'; // NEW
 
+import { useAuth } from '@/store/authContext'; // NEW Import
+
 export default function CustomerMenu() {
-    const { showToast } = useToast(); // NEW Hook
+    const { user } = useAuth(); // NEW Hook Usage
+    const { showToast } = useToast();
     const [products, setProducts] = useState<any[]>([]);
+
     const [cart, setCart] = useState<CartItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [isCartOpen, setIsCartOpen] = useState(false);
@@ -32,18 +36,20 @@ export default function CustomerMenu() {
     const categories = ['all', 'makanan', 'minuman', 'snack']; // Sesuaikan dengan data Anda
 
     useEffect(() => {
-        fetchProducts();
-    }, []);
+        if (user?.id) {
+            fetchProducts(user.id);
+        }
+    }, [user?.id]); // Depend on user.id
 
-    const fetchProducts = async () => {
+    const fetchProducts = async (ownerId: string) => {
         setLoading(true);
         try {
-            const data = await ProductService.getAllProducts();
+            const data = await ProductService.getAllProducts(ownerId);
             // Filter only products (not ingredients)
             setProducts(data.filter((p: any) => p.type !== 'ingredient'));
         } catch (error) {
             console.error("Failed to fetch products", error);
-            showToast("Gagal memuat menu.", "error"); // Use Toast
+            showToast("Gagal memuat menu.", "error");
         } finally {
             setLoading(false);
         }
@@ -90,6 +96,13 @@ export default function CustomerMenu() {
 
         setIsSubmitting(true);
         try {
+            // Validate Owner ID exists
+            if (!user?.id) {
+                showToast("Maaf, tidak dapat memproses pesanan (ID Toko tidak ditemukan).", 'error');
+                setIsSubmitting(false);
+                return;
+            }
+
             // Use TransactionService
             // Mapping cart to match Service Expectation (although logic inside service handles it, strict typing might need attention)
             const serviceCart = cart.map(c => ({
@@ -102,7 +115,8 @@ export default function CustomerMenu() {
                 image_url: c.image_url
             }));
 
-            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber);
+            // PASS OWNER ID HERE
+            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber, user.id);
 
             setCompletedOrder({ id: transaction.id });
             setCart([]);

@@ -6,7 +6,13 @@ import { useKitchenOrders, useKitchenMutations } from '@/hooks/useKitchenOrders'
 import { useQueryClient } from '@tanstack/react-query';
 
 export default function Kitchen() {
-    const { data: orders = [], isLoading: loading } = useKitchenOrders();
+    const {
+        data: orders = [],
+        isLoading: loading,
+        isError,
+        error: queryError,
+        refetch
+    } = useKitchenOrders();
     const { updateStatus } = useKitchenMutations();
     const queryClient = useQueryClient();
 
@@ -51,17 +57,35 @@ export default function Kitchen() {
 
     return (
         <div className="p-6 bg-slate-50 min-h-screen">
-            <h1 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                <ChefHat className="text-orange-500" /> Kitchen Display
-            </h1>
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl font-bold flex items-center gap-2">
+                    <ChefHat className="text-orange-500" /> Kitchen Display
+                </h1>
+                <button
+                    onClick={() => refetch()}
+                    className="text-xs bg-white border px-3 py-1.5 rounded-md hover:bg-slate-50 transition-colors flex items-center gap-2"
+                >
+                    Refresh Data
+                </button>
+            </div>
+
+            {isError && (
+                <div className="bg-red-50 border border-red-100 text-red-600 p-4 rounded-lg mb-6 flex items-center gap-3">
+                    <span className="font-bold">Error:</span>
+                    <span>{(queryError as any)?.message || "Gagal mengambil data dari database."}</span>
+                    <button onClick={() => refetch()} className="underline ml-auto">Coba Lagi</button>
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex justify-center p-10">
                     <Loader2 className="animate-spin text-blue-500 w-8 h-8" />
                 </div>
             ) : orders.length === 0 ? (
-                <div className="text-center text-slate-400 py-20">
-                    <p>Tidak ada pesanan aktif</p>
+                <div className="text-center text-slate-400 py-20 bg-white rounded-xl border-2 border-dashed">
+                    <Clock className="mx-auto h-12 w-12 opacity-20 mb-4" />
+                    <p className="font-medium">Tidak ada pesanan aktif</p>
+                    <p className="text-xs mt-1">Gunakan halaman Menu untuk membuat pesanan baru.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

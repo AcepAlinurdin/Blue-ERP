@@ -12,7 +12,10 @@ interface Message {
     timestamp: Date;
 }
 
+import { useAuth } from '@/store/authContext'; // New Import
+
 export default function Assistant() {
+    const { user } = useAuth(); // New Hook Usage
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -27,16 +30,19 @@ export default function Assistant() {
     }, [messages]);
 
     // --- FUNGSI BARU: Ambil Data Real dari Supabase ---
-    const getRealBusinessData = async () => {
+    const getRealBusinessData = async (ownerId: string) => { // Updated to accept ownerId
         const today = new Date();
         const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
         const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
+
+        if (!ownerId) return { status: "Error: Owner ID missing" };
 
         try {
             // 1. Ambil Penjualan Hari Ini (Omzet & Jumlah Transaksi)
             const { data: transactions } = await supabase
                 .from('transactions')
                 .select('total_amount')
+                .eq('owner_id', ownerId) // Strict Filter
                 .eq('status', 'paid')
                 .gte('date', startOfDay)
                 .lte('date', endOfDay);
@@ -48,6 +54,7 @@ export default function Assistant() {
             const { data: lowStockData } = await supabase
                 .from('products')
                 .select('name, stock')
+                .eq('owner_id', ownerId) // Strict Filter
                 .lt('stock', 5)
                 .limit(10); // Ambil maksimal 10 barang biar prompt tidak kepenuhan
 
@@ -59,9 +66,10 @@ export default function Assistant() {
                 .from('transaction_items')
                 .select(`
                     qty,
-                    products (name),
-                    transactions!inner (date, status)
+                    products!inner (name, owner_id),
+                    transactions!inner (date, status, owner_id)
                 `)
+                .eq('transactions.owner_id', ownerId) // Strict Filter
                 .eq('transactions.status', 'paid')
                 .gte('transactions.date', startOfDay)
                 .lte('transactions.date', endOfDay);
@@ -86,7 +94,7 @@ export default function Assistant() {
                 jumlah_transaksi: txCount,
                 produk_paling_laris_hari_ini: topProduct,
                 stok_menipis: lowStockItems.length > 0 ? lowStockItems : ["Aman, semua stok > 5"],
-                catatan_sistem: "Data diambil real-time dari database."
+                catatan_sistem: "Data diambil real-time dari database khusus untuk akun Anda."
             };
 
         } catch (error) {
@@ -115,7 +123,7 @@ export default function Assistant() {
 
         try {
             // 1. Ambil data REAL dulu dari database
-            const realContextData = await getRealBusinessData();
+            const realContextData = await getRealBusinessData(user?.id || ''); // Pass user ID
 
             console.log("Context Data dikirim ke AI:", realContextData); // Debugging di console
 

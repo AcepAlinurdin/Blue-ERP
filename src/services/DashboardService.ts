@@ -43,7 +43,7 @@ export const DashboardService = {
         const stats = {
             omzet: totalOmzet,
             transactionCount: txCount,
-            profit: totalOmzet * 0.4
+            profit: totalOmzet - (txCount * 500) // Deduction of 500 per transaction
         };
 
         // 2. GRAFIK MINGGUAN (7 HARI TERAKHIR)
@@ -59,13 +59,14 @@ export const DashboardService = {
         for (let i = 6; i >= 0; i--) {
             const d = subDays(today, i);
             const dateStr = format(d, 'yyyy-MM-dd');
-            const dayTotal = weekTrx
-                ?.filter(t => format(new Date(t.date), 'yyyy-MM-dd') === dateStr)
-                .reduce((sum, t) => sum + Number(t.total_amount), 0) || 0;
+
+            const dayTrx = weekTrx?.filter(t => format(new Date(t.date), 'yyyy-MM-dd') === dateStr) || [];
+            const dayTotal = dayTrx.reduce((sum, t) => sum + Number(t.total_amount), 0);
+            const dayProfit = dayTotal - (dayTrx.length * 500);
 
             chartData.push({
                 date: dateStr,
-                total: dayTotal,
+                total: dayProfit > 0 ? dayProfit : 0, // Show profit, floor at 0
                 dayName: format(d, 'EEE', { locale: id })
             });
         }

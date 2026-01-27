@@ -294,6 +294,7 @@ export default function Products() {
         if (!file) return;
 
         setIsScanning(true);
+        showToast("Memulai scan nota... Mohon tunggu AI bekerja.", 'success');
         try {
             const data = await extractReceiptData(file);
 
@@ -642,6 +643,30 @@ export default function Products() {
                                     </>
                                 )}
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* SCANNING OVERLAY (AI) */}
+            {isScanning && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-md animate-in fade-in duration-300">
+                    <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4 border border-white/20">
+                        <div className="relative">
+                            <div className="absolute inset-0 bg-blue-500 blur-2xl opacity-20 animate-pulse"></div>
+                            <div className="bg-blue-600 p-5 rounded-2xl relative shadow-lg shadow-blue-200">
+                                <ScanLine size={40} className="text-white animate-bounce" />
+                            </div>
+                        </div>
+                        <div className="text-center space-y-2">
+                            <h3 className="text-xl font-bold text-slate-800">Menganalisa Nota AI</h3>
+                            <p className="text-sm text-slate-500 leading-relaxed">
+                                Mohon tunggu sebentar, sistem sedang mengekstrak data bahan baku secara otomatis...
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-full">
+                            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                            <span className="text-[11px] font-bold text-blue-600 uppercase tracking-widest">Processing</span>
                         </div>
                     </div>
                 </div>

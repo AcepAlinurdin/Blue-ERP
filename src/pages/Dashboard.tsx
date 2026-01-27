@@ -122,34 +122,84 @@ export default function Dashboard() {
                     </Card>
                 </div>
 
-                {/* --- 2. GRAFIK BATANG SEDERHANA (TREN MINGGUAN) --- */}
-                <div className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
-                    <div className="flex items-center gap-2 mb-6">
-                        <CalendarDays className="h-5 w-5 text-blue-600" />
-                        <h3 className="font-bold text-slate-700">Tren Penjualan 7 Hari Terakhir</h3>
+                {/* --- 2. GRAFIK BATANG PREMIUM (TREN MINGGUAN) --- */}
+                <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-8 opacity-5">
+                        <CalendarDays className="h-24 w-24 text-slate-900" />
                     </div>
 
-                    <div className="flex items-end justify-between h-40 gap-2">
-                        {weeklySales.map((day, idx) => {
-                            const heightPercent = day.total === 0 ? 5 : Math.round((day.total / maxChartValue) * 100);
-                            const isToday = isSameDay(new Date(day.date), new Date());
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-blue-50 rounded-lg">
+                                <CalendarDays className="h-5 w-5 text-blue-600" />
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-slate-800 text-lg">Tren Pendapatan Bersih</h3>
+                                <p className="text-xs text-slate-500">Pendapatan setelah potong biaya transaksi</p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <span className="text-xs text-slate-400 block mb-1 uppercase font-semibold">Total Pendapatan</span>
+                            <span className="text-xl font-bold text-slate-800">
+                                {formatRupiah(weeklySales.reduce((acc: number, curr: any) => acc + curr.total, 0))}
+                            </span>
+                        </div>
+                    </div>
 
-                            return (
-                                <div key={idx} className="flex-1 flex flex-col items-center gap-2 group cursor-pointer">
-                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] bg-slate-800 text-white px-2 py-1 rounded mb-1 absolute -mt-8">
-                                        {formatRupiah(day.total)}
-                                    </div>
-                                    <div
-                                        className={`w-full max-w-[40px] rounded-t-lg transition-all duration-500 ease-out
-                                            ${isToday ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-slate-200 group-hover:bg-blue-400'}`}
-                                        style={{ height: `${heightPercent}%` }}
-                                    ></div>
-                                    <span className={`text-xs font-medium ${isToday ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
-                                        {day.dayName}
+                    <div className="relative h-64 mt-10">
+                        {/* Background Scale Lines */}
+                        <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                            {[1, 0.75, 0.5, 0.25, 0].map((step) => (
+                                <div key={step} className="w-full border-t border-slate-100 flex justify-between items-end">
+                                    <span className="text-[10px] text-slate-300 -mt-3.5 bg-white pr-2">
+                                        {step === 0 ? '0' : formatRupiah(maxChartValue * step).replace('Rp\u00A0', '').split(',')[0]}
                                     </span>
                                 </div>
-                            );
-                        })}
+                            ))}
+                        </div>
+
+                        {/* Bars Container */}
+                        <div className="relative h-full flex items-end justify-between px-2 sm:px-8 gap-3 sm:gap-6">
+                            {weeklySales.map((day, idx) => {
+                                // Important: Force heightPercent to be a number and ensure maxChartValue is correct
+                                const heightPercent = day.total <= 0 ? 2 : Math.min(100, Math.round((day.total / maxChartValue) * 100));
+                                const isToday = isSameDay(new Date(day.date), new Date());
+
+                                return (
+                                    <div key={idx} className="flex-1 flex flex-col items-center group relative h-full">
+                                        {/* Premium Tooltip */}
+                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-100 z-20 pointer-events-none">
+                                            <div className="bg-slate-900 text-white p-2 rounded-lg shadow-xl text-center min-w-[120px] border border-slate-800">
+                                                <p className="text-[9px] text-slate-400 uppercase font-bold tracking-wider">{format(new Date(day.date), 'EEEE, d MMM', { locale: id })}</p>
+                                                <p className="text-xs font-bold font-mono">Pendapatan: {formatRupiah(day.total)}</p>
+                                                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-slate-900 rotate-45"></div>
+                                            </div>
+                                        </div>
+
+                                        {/* Container for the Bar - This must have height to allow % children */}
+                                        <div className="flex-1 w-full flex items-end justify-center mb-3">
+                                            <div
+                                                className={`w-full max-w-[42px] relative rounded-t-xl transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                                                    ${isToday
+                                                        ? 'bg-gradient-to-t from-blue-700 to-blue-400 shadow-[0_10px_20px_-5px_rgba(59,130,246,0.5)]'
+                                                        : 'bg-slate-100 group-hover:bg-blue-200 group-hover:shadow-[0_10px_15px_-5px_rgba(203,213,225,0.5)]'
+                                                    }`}
+                                                style={{ height: `${heightPercent}%`, minHeight: '4px' }}
+                                            >
+                                                {/* Sparkle on top if active */}
+                                                {isToday && <div className="absolute top-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-white/40 rounded-full blur-[1px]"></div>}
+                                            </div>
+                                        </div>
+
+                                        {/* Label */}
+                                        <span className={`text-[10px] sm:text-xs font-bold tracking-tight uppercase whitespace-nowrap pt-2 border-t border-transparent
+                                            ${isToday ? 'text-blue-600 border-blue-200' : 'text-slate-400 opacity-80'}`}>
+                                            {day.dayName}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
 
@@ -182,22 +232,30 @@ export default function Dashboard() {
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {recentSales.map((sale, i) => (
-                                            <tr key={i} className="hover:bg-slate-50 transition">
-                                                <td className="px-4 py-3 text-slate-500">
+                                            <tr key={i} className="hover:bg-slate-50 transition group">
+                                                <td className="px-4 py-4 text-slate-500">
                                                     <div className="flex flex-col">
-                                                        <span className="font-bold text-slate-700">
+                                                        <span className="font-bold text-slate-700 group-hover:text-blue-600 transition-colors">
                                                             {format(new Date(sale.date), 'dd MMM', { locale: id })}
                                                         </span>
-                                                        <span className="text-xs">
+                                                        <span className="text-[11px] opacity-70">
                                                             {format(new Date(sale.date), 'HH:mm')}
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                                                    #{sale.order_id ? sale.order_id.substring(0, 8) : 'N/A'}
+                                                <td className="px-4 py-4">
+                                                    <div className="flex flex-col">
+                                                        <span className="font-mono text-[11px] text-slate-400">#{sale.id.substring(0, 8)}</span>
+                                                        <span className="text-xs font-semibold text-slate-600 truncate max-w-[120px]">
+                                                            {sale.customer_name || 'Pelanggan'}
+                                                        </span>
+                                                    </div>
                                                 </td>
-                                                <td className="px-4 py-3 text-right font-bold text-slate-800">
-                                                    {formatRupiah(sale.total_amount)}
+                                                <td className="px-4 py-4 text-right">
+                                                    <div className="flex flex-col items-end">
+                                                        <span className="font-bold text-slate-900">{formatRupiah(sale.total_amount)}</span>
+                                                        <span className="text-[9px] px-1.5 py-0.5 bg-green-100 text-green-700 rounded-full font-bold uppercase tracking-wider">Lunas</span>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
