@@ -102,7 +102,8 @@ export const AuthService = {
                     name,
                     phone,
                     pin: hashedPin,
-                    role: 'owner'
+                    role: 'owner',
+                    balance: 40000 // Free starter balance
                 }]);
 
             if (insertError) throw insertError;
