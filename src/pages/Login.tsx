@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/store/authContext';
+import { LoginSchema } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -18,11 +19,23 @@ export default function Login() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+
+        // 1. Zod Validation
+        const validation = LoginSchema.safeParse({ phone, pin });
+        if (!validation.success) {
+            // Ambil pesan error pertama
+            const zodError = validation.error;
+            const firstError = zodError.errors?.[0]?.message || zodError.issues?.[0]?.message || 'Input tidak valid';
+            setError(firstError);
+            return;
+        }
+
+        // 2. Auth Process
         const result = await login(phone, pin);
         if (result.success) {
-            navigate('/');
+            navigate('/dashboard');
         } else {
-            setError(result.error || 'Login failed');
+            setError(result.error || 'Login gagal');
         }
     };
 

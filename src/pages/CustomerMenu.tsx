@@ -1,8 +1,9 @@
 
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
 import { ShoppingCart, Utensils, X, Plus, Minus, Loader2 } from 'lucide-react';
 import { ProductCard } from '@/components/ui/ProductCard';
+import { ProductService } from '@/services/ProductService';
+import { TransactionService } from '@/services/TransactionService';
 
 interface CartItem {
     id: string;
@@ -33,9 +34,15 @@ export default function CustomerMenu() {
 
     const fetchProducts = async () => {
         setLoading(true);
-        const { data } = await supabase.from('products').select('*').eq('type', 'product').order('name');
-        if (data) setProducts(data);
-        setLoading(false);
+        try {
+            const data = await ProductService.getAllProducts();
+            // Filter only products (not ingredients)
+            setProducts(data.filter((p: any) => p.type !== 'ingredient'));
+        } catch (error) {
+            console.error("Failed to fetch products", error);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const addToCart = (product: any) => {
@@ -75,29 +82,19 @@ export default function CustomerMenu() {
 
         setIsSubmitting(true);
         try {
-            // Create Transaction
-            const fullCustomerName = `${customerName} (Meja ${tableNumber})`;
-            const { data: transaction, error } = await supabase.from('transactions').insert([{
-                total_amount: total,
-                payment_method: 'cash', // Gunakan 'cash' agar sesuai constraint database
-                status: 'pending',
-                customer_name: fullCustomerName, // Gabungkan nama dan meja
-                date: new Date().toISOString()
-            }]).select().single();
-
-            if (error) throw error;
-
-            // Create Transaction Items
-            const itemsData = cart.map(item => ({
-                transaction_id: transaction.id,
-                product_id: item.id,
-                qty: item.quantity,
-                price_at_sale: item.price,
-                subtotal: item.price * item.quantity,
-                note: item.note
+            // Use TransactionService
+            // Mapping cart to match Service Expectation (although logic inside service handles it, strict typing might need attention)
+            const serviceCart = cart.map(c => ({
+                id: c.id,
+                product_id: c.id,
+                name: c.name,
+                price: c.price,
+                quantity: c.quantity,
+                note: c.note,
+                image_url: c.image_url
             }));
 
-            await supabase.from('transaction_items').insert(itemsData);
+            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber);
 
             setCompletedOrder({ id: transaction.id });
             setCart([]);

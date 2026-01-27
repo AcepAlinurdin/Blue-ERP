@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/store/authContext';
+import { TransactionService } from '@/services/TransactionService';
 import { Loader2, Receipt, Wallet, CreditCard, Banknote, X, ChevronRight, ShoppingBag } from 'lucide-react';
 import ReceiptModal from '@/components/pos/ReceiptModal';
 
@@ -51,15 +52,14 @@ export default function POS() {
 
     const fetchPendingBills = async () => {
         setLoading(true);
-        const { data } = await supabase
-            .from('transactions')
-            .select(`*, transaction_items (*, products (name, image_url))`) // Ambil image_url jika ada
-            .eq('status', 'completed')
-            .is('cashier_id', null)
-            .order('date', { ascending: true });
-
-        if (data) setPendingBills(data);
-        setLoading(false);
+        try {
+            const data = await TransactionService.fetchPendingBills();
+            setPendingBills(data);
+        } catch (error) {
+            console.error("Error fetching bills:", error);
+        } finally {
+            setLoading(false);
+        }
     };
 
     useEffect(() => {
@@ -74,16 +74,7 @@ export default function POS() {
     // --- FUNCTION: Finalisasi & Payment (Logika Sama) ---
     const finalizeTransaction = async (bill: any, method: string) => {
         try {
-            const { error } = await supabase
-                .from('transactions')
-                .update({
-                    status: 'paid',
-                    cashier_id: user?.id,
-                    payment_method: method
-                })
-                .eq('id', bill.id);
-
-            if (error) throw error;
+            await TransactionService.finalizeTransaction(bill.id, user?.id as string, method);
 
             const receiptItems = bill.transaction_items.map((item: any) => ({
                 ...item,

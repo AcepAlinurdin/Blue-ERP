@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
+import { AuthService } from '@/services/AuthService';
 
 export type UserRole = 'owner' | 'cashier' | 'kitchen';
 
@@ -17,6 +18,7 @@ interface AuthContextType {
     isLoading: boolean;
     isLocked: boolean; // <--- Status baru: Terkunci atau tidak
     balance: number;   // <--- Info saldo
+    refreshBalance: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -130,24 +132,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         initAuth();
     }, []);
 
+    // Realtime Listener for Balance
+    useEffect(() => {
+        const channel = supabase
+            .channel('system_balance')
+            .on(
+                'postgres_changes',
+                { event: 'UPDATE', schema: 'public', table: 'system_config' },
+                (payload) => {
+                    const newBalance = payload.new.balance;
+                    if (newBalance !== undefined) {
+                        setBalance(newBalance);
+                        setIsLocked(newBalance < 40000);
+                    }
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, []);
+
     const login = async (phone: string, pin: string) => {
         setIsLoading(true);
         try {
-            // Cek saldo dulu sebelum mengizinkan login
             await checkSystemBalance();
 
-            const { data, error } = await supabase
-                .from('users')
-                .select('*')
-                .eq('phone', phone)
-                .eq('pin', pin)
-                .single();
+            // Gunakan AuthService yang baru (Support Lazy Migration PIN)
+            const result = await AuthService.login(phone, pin);
 
-            if (error || !data) {
+            if (!result.success || !result.user) {
                 setIsLoading(false);
-                return { success: false, error: 'No HP atau PIN salah.' };
+                return { success: false, error: result.error || 'Login gagal.' };
             }
 
+            const data = result.user;
             const userData: User = {
                 id: data.id,
                 phone: data.phone,
@@ -167,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, isLoading, isLocked, balance }}>
+        <AuthContext.Provider value={{ user, login, logout, isLoading, isLocked, balance, refreshBalance: checkSystemBalance }}>
             {children}
         </AuthContext.Provider>
     );

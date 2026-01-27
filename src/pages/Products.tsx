@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { extractReceiptData } from '@/lib/gemini';
+import { ProductService } from '@/services/ProductService';
+import { ProductSchema } from '@/lib/validation';
 import './Products.css';
 
 interface Product {
@@ -198,13 +200,48 @@ export default function Products() {
 
     const handleSave = async () => {
         try {
+            // A. BULK INGREDIENT INSERT
             if (activeTab === 'ingredient' && !editingId) {
-                const payload = bulkIngredients.map(item => ({ name: item.name, category: 'Bahan', stock: Number(item.stock), min_stock: Number(item.min_stock), cost: Number(item.cost), unit: item.unit }));
-                await supabase.from('ingredients').insert(payload);
+                const payload = bulkIngredients.map(item => ({
+                    name: item.name,
+                    category: 'Bahan',
+                    stock: Number(item.stock),
+                    min_stock: Number(item.min_stock),
+                    cost: Number(item.cost),
+                    unit: item.unit,
+                    price: 0, // Default for ingredient
+                    type: 'ingredient' as const
+                }));
+                await ProductService.bulkCreateIngredients(payload);
                 showToast("Berhasil!", 'success'); fetchData(); setIsDialogOpen(false); return;
             }
 
-            if (!formData.name) { showToast("Nama wajib diisi!", 'error'); return; }
+            // B. IMAGE UPLOAD
+            // Note: We validate BEFORE upload to save bandwidth, but since we need image URL for schema (optional), 
+            // we can stick to checking non-image fields first.
+
+            // Validation
+            if (activeTab === 'product') {
+                const valResult = ProductSchema.safeParse({
+                    name: formData.name,
+                    category: formData.category,
+                    price: Number(formData.price),
+                    stock: Number(formData.stock),
+                    min_stock: Number(formData.min_stock),
+                    type: 'product'
+                });
+                if (!valResult.success) {
+                    // Safe access to Zod error
+                    const zodError = valResult.error;
+                    const firstMessage = zodError.errors?.[0]?.message || zodError.issues?.[0]?.message || 'Input tidak valid';
+                    showToast(firstMessage, 'error');
+                    return;
+                }
+            } else if (activeTab === 'ingredient' && editingId) {
+                // Ingredient Single Edit Validation
+                if (!formData.name) { showToast("Nama wajib diisi", 'error'); return; }
+                if (Number(formData.stock) < 0) { showToast("Stok tidak boleh negatif", 'error'); return; }
+            }
 
             let finalImageUrl = formData.image_url;
             if (imageFile) {
@@ -217,22 +254,26 @@ export default function Products() {
             }
 
             let productId = editingId;
-            const tableName = activeTab === 'product' ? 'products' : 'ingredients';
             const payload: any = activeTab === 'product'
                 ? { name: formData.name, category: formData.category || 'Makanan', price: Number(formData.price), stock: Number(formData.stock), min_stock: Number(formData.min_stock), image_url: finalImageUrl }
                 : { name: formData.name, category: 'Bahan', cost: Number(formData.cost), stock: Number(formData.stock), min_stock: Number(formData.min_stock), unit: formData.unit };
 
+            // Generate SKU for new products
             if (!editingId && activeTab === 'product') payload.sku = `SKU-${Date.now()}`;
 
+            // C. SAVE (CREATE / UPDATE)
             if (editingId) {
-                await supabase.from(tableName).update(payload).eq('id', editingId);
+                await ProductService.updateProduct(editingId, payload);
             } else {
-                const { data, error } = await supabase.from(tableName).insert([payload]).select().single();
-                if (error) throw error;
-                if (activeTab === 'product') productId = data.id;
+                const result = await ProductService.createProduct(payload);
+                if (activeTab === 'product') productId = result.id;
             }
 
+            // D. SAVE RECIPE (If Product)
             if (activeTab === 'product' && productId) {
+                // Determine if we need to update recipes. For simplicity, we can do it here or move to service.
+                // Since recipe logic is tied to product_recipes table which wasn't fully in ProductService yet, let's keep it here or add to service.
+                // Refactoring: Kept here for now to minimize risk securely, but using Supabase directly as ProductService didn't cover recipes yet.
                 await supabase.from('product_recipes').delete().eq('product_id', productId);
                 if (recipe.length > 0) {
                     const recipePayload = recipe.map(r => ({
@@ -240,8 +281,7 @@ export default function Products() {
                         ingredient_id: r.ingredient_id,
                         amount: r.amount
                     }));
-                    const { error: recipeErr } = await supabase.from('product_recipes').insert(recipePayload);
-                    if (recipeErr) throw recipeErr;
+                    await supabase.from('product_recipes').insert(recipePayload);
                 }
             }
 
@@ -256,7 +296,15 @@ export default function Products() {
     };
 
     const handleFileSelect = (e: any) => { if (e.target.files?.[0]) setImageFile(e.target.files[0]); };
-    const handleDelete = async (id: string) => { if (!confirm("Hapus?")) return; await supabase.from(activeTab === 'product' ? 'products' : 'ingredients').delete().eq('id', id); fetchData(); };
+    const handleDelete = async (id: string) => {
+        if (!confirm("Hapus?")) return;
+        try {
+            await ProductService.deleteProduct(id);
+            fetchData();
+        } catch (error: any) {
+            showToast("Gagal menghapus: " + error.message, 'error');
+        }
+    };
     const addBulkRow = () => setBulkIngredients([...bulkIngredients, { name: '', stock: 0, min_stock: 0, cost: 0, unit: 'kg' }]);
     const removeBulkRow = (i: number) => setBulkIngredients(bulkIngredients.filter((_, idx) => idx !== i));
     const updateBulkRow = (i: number, f: string, v: any) => { const n = [...bulkIngredients]; (n[i] as any)[f] = v; setBulkIngredients(n); };

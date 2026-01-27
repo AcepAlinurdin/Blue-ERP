@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/store/authContext';
 import { ArrowLeft, Wallet, CreditCard, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
 // URL Edge Function (Pastikan URL ini benar sesuai project kamu)
@@ -8,6 +9,7 @@ const EDGE_FUNCTION_URL = "https://lwgdqaujnkyldbzxunak.supabase.co/functions/v1
 
 export default function TopUp() {
     const navigate = useNavigate();
+    const { refreshBalance } = useAuth();
     const [amount, setAmount] = useState<string>('');
     const [loading, setLoading] = useState(false);
 
@@ -98,9 +100,12 @@ export default function TopUp() {
                         })
                         .eq('id', trx.id);
 
+                    // Refresh balance immediately
+                    await refreshBalance();
+
                     alert("✅ Top Up Berhasil! Saldo Token telah bertambah.");
                     navigate('/dashboard');
-                    window.location.reload(); // Refresh agar angka saldo terupdate
+                    // Removed window.location.reload() as we now have realtime/manual refresh
                 },
                 onPending: function (result: any) {
                     alert("⏳ Menunggu pembayaran...");

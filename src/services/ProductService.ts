@@ -1,0 +1,109 @@
+
+import { supabase } from '@/lib/supabase';
+
+export interface Product {
+    id: string;
+    name: string;
+    category: string;
+    price: number;
+    cost: number;
+    stock: number;
+    min_stock: number;
+    unit: string;
+    image_url?: string;
+    type?: 'product' | 'ingredient';
+}
+
+export const ProductService = {
+    /**
+     * Fetch all active products
+     */
+    async getAllProducts() {
+        const { data, error } = await supabase
+            .from('products')
+            .select('*')
+            .order('name');
+
+        if (error) throw error;
+        return data || [];
+    },
+
+    /**
+     * Create a new product (with duplicate name check)
+     */
+    async createProduct(product: Omit<Product, 'id'>) {
+        // Check for duplicates
+        const { data: existing } = await supabase
+            .from('products')
+            .select('id')
+            .eq('name', product.name)
+            .single();
+
+        if (existing) {
+            throw new Error(`Produk dengan nama "${product.name}" sudah ada.`);
+        }
+
+        const { data, error } = await supabase
+            .from('products')
+            .insert([product])
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    /**
+     * Update an existing product
+     */
+    async updateProduct(id: string, updates: Partial<Product>) {
+        const { data, error } = await supabase
+            .from('products')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    /**
+     * Delete a product
+     */
+    async deleteProduct(id: string) {
+        const { error } = await supabase
+            .from('products')
+            .delete()
+            .eq('id', id);
+
+        if (error) throw error;
+        return true;
+    },
+
+    /**
+     * Bulk create ingredients (for "Belanja Stok")
+     */
+    async bulkCreateIngredients(ingredients: Partial<Product>[]) {
+        if (ingredients.length === 0) return [];
+
+        // Note: For simplicity, we insert directly. Ideally, we should check duplicates batch-wise or use upsert.
+        // Using upsert based on name might be risky if IDs differ, so simple insert for now (assuming new items).
+
+        const { data, error } = await supabase
+            .from('products')
+            .insert(ingredients)
+            .select();
+
+        if (error) throw error;
+        return data;
+    },
+
+    /**
+     * Helper to Log Inventory changes (if we implement a separate log table later)
+     */
+    async logInventoryChange(productId: string, type: 'in' | 'out', qty: number, reason: string) {
+        // Placeholder for future Inventory Log implementation
+        // await supabase.from('inventory_logs').insert({ product_id: productId, type, qty, reason });
+    }
+};
