@@ -6,12 +6,9 @@ import { useAuth } from '@/store/authContext';
  * Hook to fetch all products
  */
 export function useProducts() {
-    const { user } = useAuth();
-
     return useQuery({
-        queryKey: ['products', user?.id], // Add user.id to queryKey for isolation
-        queryFn: () => ProductService.getAllProducts(user?.id || ''),
-        enabled: !!user?.id // Only fetch if user is logged in
+        queryKey: ['products'],
+        queryFn: () => ProductService.getAllProducts(),
     });
 }
 
@@ -19,13 +16,11 @@ export function useProducts() {
  * Hook to fetch products by category
  */
 export function useProductsByCategory(category: string) {
-    const { user } = useAuth();
 
     return useQuery({
-        queryKey: ['products', 'category', category, user?.id],
-        queryFn: () => ProductService.getAllProducts(user?.id || ''),
+        queryKey: ['products', 'category', category],
+        queryFn: () => ProductService.getAllProducts(),
         select: (data) => data.filter((p: any) => p.category === category),
-        enabled: !!user?.id
     });
 }
 

@@ -47,6 +47,7 @@ export default function Products() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Form Data
     const [formData, setFormData] = useState({
@@ -182,6 +183,9 @@ export default function Products() {
     };
 
     const handleSave = async () => {
+        if (isSubmitting) return; // Prevent double click
+        setIsSubmitting(true);
+
         try {
             // A. BULK INGREDIENT INSERT
             if (activeTab === 'ingredient' && !editingId) {
@@ -197,12 +201,13 @@ export default function Products() {
                 }));
                 // Use Query Mutation
                 await bulkCreateIngredients.mutateAsync(payload);
-                showToast("Berhasil!", 'success'); setIsDialogOpen(false); return;
+                showToast("Berhasil!", 'success'); setIsDialogOpen(false);
+                setIsSubmitting(false);
+                return;
             }
 
             // B. IMAGE UPLOAD
-            // Note: We validate BEFORE upload to save bandwidth, but since we need image URL for schema (optional), 
-            // we can stick to checking non-image fields first.
+            // Note: We validate BEFORE upload to save bandwidth
 
             // Validation
             if (activeTab === 'product') {
@@ -215,16 +220,15 @@ export default function Products() {
                     type: 'product'
                 });
                 if (!valResult.success) {
-                    // Safe access to Zod error
                     const zodError = valResult.error;
                     const firstMessage = zodError.issues?.[0]?.message || 'Input tidak valid';
                     showToast(firstMessage, 'error');
+                    setIsSubmitting(false);
                     return;
                 }
             } else if (activeTab === 'ingredient' && editingId) {
-                // Ingredient Single Edit Validation
-                if (!formData.name) { showToast("Nama wajib diisi", 'error'); return; }
-                if (Number(formData.stock) < 0) { showToast("Stok tidak boleh negatif", 'error'); return; }
+                if (!formData.name) { showToast("Nama wajib diisi", 'error'); setIsSubmitting(false); return; }
+                if (Number(formData.stock) < 0) { showToast("Stok tidak boleh negatif", 'error'); setIsSubmitting(false); return; }
             }
 
             let finalImageUrl = formData.image_url;
@@ -234,6 +238,9 @@ export default function Products() {
                 if (!upErr) {
                     const { data } = supabase.storage.from('product-images').getPublicUrl(fileName);
                     finalImageUrl = data.publicUrl;
+                } else {
+                    console.error("Upload error:", upErr);
+                    showToast("Gagal upload gambar, tapi data akan disimpan.", 'error');
                 }
             }
 
@@ -264,6 +271,8 @@ export default function Products() {
         } catch (error: any) {
             console.error(error);
             showToast("Gagal menyimpan: " + error.message, 'error');
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -411,7 +420,7 @@ export default function Products() {
                 <div className="simple-modal-overlay" onClick={(e) => e.target === e.currentTarget && setIsDialogOpen(false)}>
                     <div className={`simple-modal-content ${isBulkMode ? 'bulk-mode' : ''}`}>
                         <div className="simple-modal-header">
-                            <h2 className="simple-modal-title">{editingId ? 'Edit' : 'Tambah'} Data</h2>
+                            <h2 className="simple-modal-title">{editingId ? 'Edit' : 'Tambah'} {activeTab === 'product' ? 'Menu' : 'Bahan'}</h2>
                         </div>
 
                         <div className="modal-body space-y-4">
@@ -420,19 +429,44 @@ export default function Products() {
                             {activeTab === 'product' && !isBulkMode && (
                                 <>
                                     <div className="space-y-2">
-                                        <Label>Nama & Kategori</Label>
+                                        <Label>Nama Menu</Label>
                                         <div className="flex gap-2">
-                                            <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Nama Menu" className="flex-1" />
-                                            <Input value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })} placeholder="Kategori" className="w-1/3" />
+                                            <Input
+                                                value={formData.name}
+                                                onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                                placeholder="Nama Menu (e.g. Nasi Goreng Spesial)"
+                                                className="flex-1 text-lg font-bold py-6" // Enlarged Input
+                                            />
+                                        </div>
+                                        <div className="flex gap-2 mt-2">
+                                            <div className="flex-1">
+                                                <Label>Kategori</Label>
+                                                <Input value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })} placeholder="Kategori" />
+                                            </div>
+                                            <div className="flex-1">
+                                                <Label>Harga Jual</Label>
+                                                <Input type="number" value={formData.price} onChange={e => setFormData({ ...formData, price: Number(e.target.value) })} />
+                                            </div>
                                         </div>
                                     </div>
+
                                     <div className="flex gap-2">
-                                        <div className="flex-1"><Label>Harga Jual</Label><Input type="number" value={formData.price} onChange={e => setFormData({ ...formData, price: Number(e.target.value) })} /></div>
                                         <div className="flex-1"><Label>Stok Jadi (Opsional)</Label><Input type="number" value={formData.stock} onChange={e => setFormData({ ...formData, stock: Number(e.target.value) })} /></div>
+                                        <div className="flex-1"><Label>Min. Stok (Alert)</Label><Input type="number" value={formData.min_stock} onChange={e => setFormData({ ...formData, min_stock: Number(e.target.value) })} /></div>
                                     </div>
-                                    <div className="file-upload-box" onClick={() => fileInputRef.current?.click()}>
+
+                                    <div className={`file-upload-box ${imageFile ? 'border-blue-500 bg-blue-50' : ''}`} onClick={() => fileInputRef.current?.click()}>
                                         <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" />
-                                        <span className="text-xs text-blue-600">Upload Foto</span>
+                                        {imageFile ? (
+                                            <span className="text-sm font-medium text-blue-700 flex items-center gap-2">
+                                                <ScanLine size={16} /> {imageFile.name} (Siap Upload)
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-slate-500 flex flex-col items-center gap-1">
+                                                <Search size={20} className="mb-1 text-slate-400" />
+                                                Klik untuk Upload Foto Menu
+                                            </span>
+                                        )}
                                     </div>
 
                                     {/* --- [BARU] BAGIAN RESEP / KOMPOSISI --- */}
@@ -552,7 +586,12 @@ export default function Products() {
                                         <div className="space-y-4">
                                             <div className="space-y-2">
                                                 <Label>Nama Bahan</Label>
-                                                <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Contoh: Tepung Terigu" />
+                                                <Input
+                                                    value={formData.name}
+                                                    onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                                    placeholder="Contoh: Tepung Terigu"
+                                                    className="text-lg font-bold"
+                                                />
                                             </div>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
@@ -589,10 +628,19 @@ export default function Products() {
                         </div>
 
                         <div className="simple-modal-footer">
-                            <button onClick={() => setIsDialogOpen(false)} className="cancel-btn">Batal</button>
-                            <button onClick={handleSave} className="add-btn">
-                                <Plus size={16} />
-                                Simpan Data
+                            <button onClick={() => !isSubmitting && setIsDialogOpen(false)} disabled={isSubmitting} className="cancel-btn disabled:opacity-50">Batal</button>
+                            <button onClick={handleSave} disabled={isSubmitting} className="add-btn disabled:opacity-70 disabled:cursor-not-allowed min-w-[120px]">
+                                {isSubmitting ? (
+                                    <>
+                                        <Loader2 size={16} className="animate-spin" />
+                                        {imageFile ? 'Mengupload...' : 'Menyimpan...'}
+                                    </>
+                                ) : (
+                                    <>
+                                        <Plus size={16} />
+                                        Simpan Data
+                                    </>
+                                )}
                             </button>
                         </div>
                     </div>
