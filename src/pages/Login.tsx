@@ -25,7 +25,7 @@ export default function Login() {
         if (!validation.success) {
             // Ambil pesan error pertama
             const zodError = validation.error;
-            const firstError = zodError.errors?.[0]?.message || 'Input tidak valid';
+            const firstError = zodError.issues?.[0]?.message || 'Input tidak valid';
             setError(firstError);
             return;
         }
