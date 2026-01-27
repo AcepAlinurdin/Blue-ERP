@@ -1,0 +1,463 @@
+/* =========================================
+   1. VARIABLES & RESET
+   ========================================= */
+:root {
+    /* Color Palette (Indigo & Slate Theme) */
+    --primary: #4f46e5;
+    /* Indigo 600 */
+    --primary-dark: #4338ca;
+    /* Indigo 700 */
+    --secondary: #64748b;
+    /* Slate 500 */
+
+    --bg-page: #f8fafc;
+    /* Slate 50 */
+    --bg-card: #ffffff;
+    --border: #e2e8f0;
+    /* Slate 200 */
+
+    --text-main: #0f172a;
+    /* Slate 900 */
+    --text-muted: #64748b;
+    /* Slate 500 */
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+}
+
+/* =========================================
+   2. LAYOUT STRUCTURE
+   ========================================= */
+.dashboard-container {
+    min-height: 100vh;
+    padding-bottom: 4rem;
+}
+
+.dashboard-content {
+    padding: 1.5rem;
+    max-width: 1280px;
+    /* Lebar maksimum agar tidak terlalu melebar di monitor besar */
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+/* =========================================
+   3. HEADER
+   ========================================= */
+.dashboard-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: var(--shadow-sm);
+}
+
+.header-title {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+    margin: 0;
+}
+
+.header-date {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin: 0.25rem 0 0 0;
+}
+
+.user-avatar {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), #818cf8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 1rem;
+    border: 2px solid white;
+    box-shadow: var(--shadow-md);
+}
+
+/* =========================================
+   4. STATS GRID (Top Cards)
+   ========================================= */
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+/* Tablet: 2 Kolom */
+@media (min-width: 768px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* Kartu Utama Omzet mengambil 2 kolom penuh di tablet */
+    .stat-card-featured {
+        grid-column: span 2;
+    }
+}
+
+/* Desktop: 4 Kolom */
+@media (min-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    /* Di Desktop, kartu omzet ambil 2 kolom kiri */
+    .stat-card-featured {
+        grid-column: span 2;
+    }
+}
+
+/* =========================================
+   5. FEATURED CARD (OMZET)
+   ========================================= */
+.stat-card-featured {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    border-radius: 1rem;
+    padding: 0;
+    /* Reset padding bawaan Card shadcn */
+    border: none;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    overflow: hidden;
+    min-height: 160px;
+    /* Tinggi minimum agar gagah */
+}
+
+/* Background Decorations (Bubbles) */
+.stat-card-bg-decoration-1,
+.stat-card-bg-decoration-2 {
+    position: absolute;
+    border-radius: 50%;
+    z-index: 1;
+}
+
+.stat-card-bg-decoration-1 {
+    top: -2rem;
+    right: -2rem;
+    width: 10rem;
+    height: 10rem;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+.stat-card-bg-decoration-2 {
+    bottom: -3rem;
+    left: -1rem;
+    width: 8rem;
+    height: 8rem;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0) 70%);
+}
+
+.stat-card-content {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 1.5rem !important;
+    /* Force padding */
+    height: 100%;
+}
+
+.stat-label {
+    color: #e0e7ff;
+    /* Indigo 100 */
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.stat-value-lg {
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 0;
+}
+
+.stat-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 1rem;
+    font-size: 0.8rem;
+    background-color: rgba(255, 255, 255, 0.15);
+    color: white;
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.stat-icon-wrapper {
+    background-color: rgba(255, 255, 255, 0.2);
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* =========================================
+   6. SECONDARY CARDS (PROFIT, EXPENSES)
+   ========================================= */
+.stat-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: var(--shadow-sm);
+    height: 100%;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.stat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.stat-icon-sm {
+    padding: 0.6rem;
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.stat-icon-orange {
+    background-color: #fff7ed;
+    /* Orange 50 */
+    color: #ea580c;
+    /* Orange 600 */
+}
+
+.stat-label-sm {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: block;
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0.25rem 0 0 0;
+}
+
+/* =========================================
+   7. COMPARISON GRID (Bottom Section)
+   ========================================= */
+.comparison-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+    .comparison-grid {
+        grid-template-columns: 2fr 1fr;
+        /* Kiri lebih lebar (Produk), Kanan (Stok) */
+    }
+}
+
+.section-header {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.section-icon {
+    margin-right: 0.5rem;
+    color: var(--primary);
+}
+
+/* =========================================
+   8. PRODUCT LIST STYLES
+   ========================================= */
+.products-list-card,
+.stock-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.product-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    transition: background-color 0.1s;
+}
+
+.product-item:last-child {
+    border-bottom: none;
+}
+
+.product-item:hover {
+    background-color: #f8fafc;
+}
+
+.rank-badge {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.rank-1 {
+    background-color: #fef9c3;
+    color: #a16207;
+}
+
+.rank-2 {
+    background-color: #f1f5f9;
+    color: #475569;
+}
+
+.rank-3 {
+    background-color: #fff7ed;
+    color: #c2410c;
+}
+
+.product-info h4 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.product-info p {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.product-price {
+    text-align: right;
+}
+
+.price-text {
+    display: block;
+    font-weight: 700;
+    color: var(--text-main);
+    font-family: monospace;
+    /* Agar angka sejajar */
+}
+
+.tag-badge {
+    display: inline-block;
+    margin-top: 0.25rem;
+    font-size: 0.65rem;
+    background-color: #dcfce7;
+    color: #15803d;
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    font-weight: 700;
+}
+
+/* =========================================
+   9. LOW STOCK STYLES
+   ========================================= */
+.low-stock-bar {
+    height: 4px;
+    width: 100%;
+    background: linear-gradient(to right, #fb923c, #ef4444);
+}
+
+.stock-item {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.stock-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.stock-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: #fef2f2;
+    color: #dc2626;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid #fecaca;
+}
+
+.progress-track {
+    width: 100%;
+    background-color: #f1f5f9;
+    border-radius: 9999px;
+    height: 0.5rem;
+    overflow: hidden;
+    /* Penting agar fill tidak keluar */
+}
+
+.progress-fill {
+    height: 100%;
+    background-color: #f97316;
+    /* Orange 500 */
+    border-radius: 9999px;
+    transition: width 0.5s ease;
+}
+
+.empty-state-card {
+    background-color: #f0fdf4;
+    border: 1px dashed #86efac;
+    text-align: center;
+    color: #15803d;
+    font-weight: 500;
+    padding: 2rem;
+    border-radius: 1rem;
+}

@@ -1,0 +1,182 @@
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { supabase } from '@/lib/supabase';
+
+export type UserRole = 'owner' | 'cashier' | 'kitchen';
+
+export interface User {
+    id: string;
+    phone: string;
+    name: string;
+    role: UserRole;
+}
+
+interface AuthContextType {
+    user: User | null;
+    login: (phone: string, pin: string) => Promise<{ success: boolean; error?: string }>;
+    logout: () => void;
+    isLoading: boolean;
+    isLocked: boolean; // <--- Status baru: Terkunci atau tidak
+    balance: number;   // <--- Info saldo
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+    const [user, setUser] = useState<User | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isLocked, setIsLocked] = useState(false); // Default tidak terkunci
+    const [balance, setBalance] = useState(0);
+
+    // Fungsi Cek Saldo
+    const checkSystemBalance = async () => {
+        try {
+            const { data, error } = await supabase
+                .from('system_config')
+                .select('balance')
+                .eq('id', 1)
+                .single();
+
+            if (data) {
+                setBalance(data.balance);
+                // LOGIKA UTAMA: Jika saldo < 40.000, KUNCI APLIKASI
+                if (data.balance < 40000) {
+                    setIsLocked(true);
+                } else {
+                    setIsLocked(false);
+                }
+            }
+        } catch (error) {
+            console.error("Gagal cek saldo:", error);
+        }
+    };
+
+    const logout = () => {
+        setUser(null);
+        localStorage.removeItem('bluepos_user');
+        localStorage.removeItem('bluepos_last_activity');
+    };
+
+    // --- AUTO LOGOUT (2 JAM) ---
+    useEffect(() => {
+        if (!user) return;
+
+        const IDLE_TIMEOUT = 2 * 60 * 60 * 1000; // 2 Jam
+        // const IDLE_TIMEOUT = 10000; // Debug: 10 detik
+
+        let timeoutId: NodeJS.Timeout;
+
+        const resetTimer = () => {
+            if (timeoutId) clearTimeout(timeoutId);
+
+            timeoutId = setTimeout(() => {
+                console.log("Auto logout due to inactivity");
+                logout();
+                alert("Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam.");
+            }, IDLE_TIMEOUT);
+
+            // Simpan timestamp activity (Throttled: update tiap 1 menit biar gak berat)
+            const now = Date.now();
+            const lastSaved = parseInt(localStorage.getItem('bluepos_last_activity') || '0');
+            if (now - lastSaved > 60000) {
+                localStorage.setItem('bluepos_last_activity', now.toString());
+            }
+        };
+
+        // Event listeners untuk mendeteksi aktivitas user
+        const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
+        events.forEach(event => document.addEventListener(event, resetTimer));
+
+        // Start timer pertama kali
+        resetTimer();
+
+        return () => {
+            if (timeoutId) clearTimeout(timeoutId);
+            events.forEach(event => document.removeEventListener(event, resetTimer));
+        };
+    }, [user]);
+
+    // Update initAuth untuk cek kadaluarsa sesi saat reload
+    useEffect(() => {
+        const initAuth = async () => {
+            // 1. Cek User LocalStorage
+            const storedUser = localStorage.getItem('bluepos_user');
+            const lastActivity = localStorage.getItem('bluepos_last_activity');
+            const IDLE_TIMEOUT = 2 * 60 * 60 * 1000;
+
+            if (storedUser) {
+                // Cek apakah sesi sudah expired?
+                if (lastActivity && (Date.now() - parseInt(lastActivity) > IDLE_TIMEOUT)) {
+                    console.log("Session expired on load");
+                    localStorage.removeItem('bluepos_user');
+                    localStorage.removeItem('bluepos_last_activity');
+                    setUser(null);
+                } else {
+                    try {
+                        setUser(JSON.parse(storedUser));
+                        // Update activity timestamp saat load berhasil
+                        localStorage.setItem('bluepos_last_activity', Date.now().toString());
+                    } catch (e) {
+                        localStorage.removeItem('bluepos_user');
+                    }
+                }
+            }
+
+            // 2. Cek Saldo Database Realtime
+            await checkSystemBalance();
+
+            setIsLoading(false);
+        };
+
+        initAuth();
+    }, []);
+
+    const login = async (phone: string, pin: string) => {
+        setIsLoading(true);
+        try {
+            // Cek saldo dulu sebelum mengizinkan login
+            await checkSystemBalance();
+
+            const { data, error } = await supabase
+                .from('users')
+                .select('*')
+                .eq('phone', phone)
+                .eq('pin', pin)
+                .single();
+
+            if (error || !data) {
+                setIsLoading(false);
+                return { success: false, error: 'No HP atau PIN salah.' };
+            }
+
+            const userData: User = {
+                id: data.id,
+                phone: data.phone,
+                name: data.name,
+                role: data.role as UserRole
+            };
+
+            setUser(userData);
+            localStorage.setItem('bluepos_user', JSON.stringify(userData));
+            localStorage.setItem('bluepos_last_activity', Date.now().toString());
+            setIsLoading(false);
+            return { success: true };
+        } catch (err) {
+            setIsLoading(false);
+            return { success: false, error: 'Login gagal.' };
+        }
+    };
+
+    return (
+        <AuthContext.Provider value={{ user, login, logout, isLoading, isLocked, balance }}>
+            {children}
+        </AuthContext.Provider>
+    );
+}
+
+export function useAuth() {
+    const context = useContext(AuthContext);
+    if (context === undefined) {
+        throw new Error('useAuth must be used within an AuthProvider');
+    }
+    return context;
+}

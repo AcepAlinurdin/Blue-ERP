@@ -1,0 +1,16 @@
+/* Layout Styles */
+.app-layout {
+    min-height: 100vh;
+    background-color: var(--color-background);
+    font-family: var(--font-sans);
+    padding-bottom: 5rem;
+    /* space for mobile nav */
+}
+
+@media (min-width: 768px) {
+    .app-layout {
+        padding-bottom: 0;
+        padding-left: 6rem;
+        /* space for desktop sidebar */
+    }
+}

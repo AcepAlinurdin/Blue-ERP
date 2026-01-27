@@ -1,0 +1,214 @@
+/* Login Page Styles */
+.login-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    /* blue-50 to blue-100 */
+    padding: 1rem;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Background Blobs */
+.bg-blob {
+    position: absolute;
+    width: 20rem;
+    height: 20rem;
+    border-radius: 50%;
+    mix-blend-mode: multiply;
+    filter: blur(40px);
+    opacity: 0.2;
+}
+
+.blob-1 {
+    top: -5rem;
+    left: -5rem;
+    background-color: var(--color-primary);
+    animation: blob-bounce 7s infinite;
+}
+
+.blob-2 {
+    top: 0;
+    right: -5rem;
+    background-color: #c084fc;
+    /* purple-400 */
+    animation: blob-bounce 7s infinite 2s;
+}
+
+.blob-3 {
+    bottom: -8rem;
+    left: 5rem;
+    background-color: #818cf8;
+    /* indigo-400 */
+    animation: blob-bounce 7s infinite 4s;
+}
+
+@keyframes blob-bounce {
+    0% {
+        transform: translate(0, 0) scale(1);
+    }
+
+    33% {
+        transform: translate(30px, -50px) scale(1.1);
+    }
+
+    66% {
+        transform: translate(-20px, 20px) scale(0.9);
+    }
+
+    100% {
+        transform: translate(0, 0) scale(1);
+    }
+}
+
+.login-card {
+    width: 100%;
+    max-width: 24rem;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background-color: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(20px);
+    z-index: 10;
+}
+
+.login-header {
+    text-align: center;
+    padding-bottom: 1.5rem;
+    padding-top: 2rem;
+}
+
+.brand-icon {
+    margin: 0 auto 1rem auto;
+    background: linear-gradient(135deg, var(--color-primary), #4338ca);
+    /* blue-600 to indigo-600 */
+    padding: 1rem;
+    border-radius: 1rem;
+    width: 5rem;
+    height: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-lg);
+    transition: transform 0.3s;
+}
+
+.brand-icon:hover {
+    transform: scale(1.05);
+}
+
+.brand-text {
+    font-size: 1.875rem;
+    font-weight: 800;
+    color: white;
+}
+
+.welcome-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: linear-gradient(to right, #1d4ed8, #4338ca);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin-bottom: 0.25rem;
+}
+
+.welcome-subtitle {
+    font-size: 0.875rem;
+    color: var(--color-muted-foreground);
+    font-weight: 500;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.form-label {
+    color: #475569;
+    /* slate-600 */
+    font-weight: 600;
+}
+
+.input-phone {
+    height: 3rem;
+    background-color: white;
+    border-color: var(--color-border);
+    font-weight: 500;
+    font-size: 1.125rem;
+    letter-spacing: 0.025em;
+}
+
+.input-pin {
+    height: 3rem;
+    background-color: white;
+    border-color: var(--color-border);
+    font-weight: 700;
+    text-align: center;
+    font-size: 1.5rem;
+    letter-spacing: 0.2em;
+}
+
+.error-message {
+    padding: 0.75rem;
+    border-radius: var(--radius-md);
+    background-color: #fef2f2;
+    /* red-50 */
+    color: var(--color-danger);
+    font-size: 0.875rem;
+    font-weight: 500;
+    border: 1px solid #fee2e2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.submit-btn {
+    width: 100%;
+    height: 3rem;
+    font-size: 1.125rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(to right, var(--color-primary), #4338ca);
+    color: white;
+    box-shadow: var(--shadow-lg);
+    font-weight: 600;
+}
+
+.submit-btn:hover {
+    filter: brightness(1.1);
+}
+
+.spin-loader {
+    animation: spin 1s linear infinite;
+    height: 1.25rem;
+    width: 1.25rem;
+    margin-right: 0.5rem;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.footer-text {
+    margin-top: 1rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    /* slate-400 */
+    font-weight: 500;
+}

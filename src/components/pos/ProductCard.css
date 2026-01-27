@@ -1,0 +1,172 @@
+/* --- CONTAINER KARTU --- */
+.pc-container {
+    background-color: white;
+    border: 1px solid #e2e8f0;
+    /* Warna border abu muda */
+    border-radius: 12px;
+    /* Sudut melengkung */
+    overflow: hidden;
+    /* Agar gambar tidak keluar dari sudut */
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+
+    /* KUNCI AGAR TIDAK MELAR */
+    width: 100%;
+    max-width: 240px;
+    /* Batas lebar maksimal kartu */
+    margin: 0 auto;
+    /* Posisi tengah jika di grid besar */
+}
+
+/* Efek Hover (Saat mouse di atas kartu) */
+.pc-container:hover {
+    transform: translateY(-4px);
+    /* Naik sedikit */
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    border-color: #cbd5e1;
+}
+
+/* State Disabled (Stok Habis) */
+.pc-container.disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    filter: grayscale(0.5);
+    /* Sedikit abu-abu */
+}
+
+/* --- GAMBAR PRODUK --- */
+.pc-image-wrapper {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    /* Rasio kotak persegi panjang (4:3) */
+    background-color: #f8fafc;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.pc-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Crop gambar agar pas */
+    transition: transform 0.5s ease;
+}
+
+/* Zoom gambar saat hover */
+.pc-container:hover .pc-image {
+    transform: scale(1.1);
+}
+
+.pc-no-image {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+/* --- BADGES & OVERLAY --- */
+.pc-price-tag {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background-color: rgba(255, 255, 255, 0.95);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #2563eb;
+    /* Biru */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(4px);
+}
+
+.pc-overlay-stock {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(255, 255, 255, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pc-overlay-stock span {
+    border: 2px solid #ef4444;
+    color: #ef4444;
+    /* Merah */
+    padding: 4px 12px;
+    font-weight: 800;
+    font-size: 12px;
+    border-radius: 6px;
+    transform: rotate(-10deg);
+    background: #fff;
+}
+
+/* --- INFO PRODUK (BAWAH) --- */
+.pc-info {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    /* Mengisi sisa ruang tinggi */
+    gap: 8px;
+}
+
+.pc-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 4px 0;
+    line-height: 1.3;
+
+    /* Batasi teks max 2 baris agar rapi */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.pc-category {
+    display: inline-block;
+    background-color: #f1f5f9;
+    color: #64748b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.pc-footer {
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.pc-stock {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.stock-low {
+    color: #ef4444;
+    /* Merah jika < 5 */
+}
+
+.stock-safe {
+    color: #16a34a;
+    /* Hijau jika aman */
+}
