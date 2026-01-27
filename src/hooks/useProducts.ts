@@ -29,7 +29,7 @@ export function useProductMutations() {
     const queryClient = useQueryClient();
 
     const createProduct = useMutation({
-        mutationFn: (newProduct: any) => ProductService.addProduct(newProduct),
+        mutationFn: (newProduct: any) => ProductService.createProduct(newProduct),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['products'] });
         },

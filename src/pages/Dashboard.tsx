@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query'; // NEW
+import { DashboardService } from '@/services/DashboardService'; // NEW
+
+// ... (keep unused imports for now if cleaner to not touch them, or clean them up)
+// Cleaning imports
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -6,33 +10,16 @@ import {
     PlusCircle, AlertCircle,
     ArrowDownLeft, ArrowUpRight, History, Receipt, CalendarDays
 } from 'lucide-react';
-import { format, subDays, isSameDay } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { useAuth } from '@/store/authContext';
-import { supabase } from '@/lib/supabase';
+// import { supabase } from '@/lib/supabase'; // REMOVED
 import { useNavigate } from 'react-router-dom';
 
-// --- Interfaces ---
-interface DashboardStats {
-    omzet: number;
-    transactionCount: number;
-    profit: number;
-}
-
-interface BalanceHistory {
-    id: string;
-    type: 'in' | 'out';
-    amount: number;
-    date: string;
-    description: string;
-    status?: string;
-}
-
-interface DailySales {
-    date: string;
-    total: number;
-    dayName: string;
-}
+// ... (Types/Interfaces from DashboardService or keep locally if service returns matched structure)
+// Since DashboardService returns a specific shape, we can use that.
+// But to minimize changes, let's keep local interfaces if they match or map them.
+// Actually, DashboardService returns `DashboardData`. Let's use it.
 
 // Helper Currency
 const formatRupiah = (num: number) =>
@@ -42,131 +29,24 @@ export default function Dashboard() {
     const { user, balance } = useAuth();
     const navigate = useNavigate();
 
-    const [stats, setStats] = useState<DashboardStats>({ omzet: 0, transactionCount: 0, profit: 0 });
-    const [historyToken, setHistoryToken] = useState<BalanceHistory[]>([]); // Riwayat Token
-    const [recentSales, setRecentSales] = useState<any[]>([]); // Riwayat Penjualan Kasir
-    const [weeklySales, setWeeklySales] = useState<DailySales[]>([]); // Data Grafik
-    const [loading, setLoading] = useState(true);
+    // --- React Query ---
+    const { data, isLoading: loading, error } = useQuery({
+        queryKey: ['dashboard_stats'],
+        queryFn: DashboardService.fetchDashboardData,
+        refetchInterval: 30000, // Refresh every 30s
+    });
 
-    useEffect(() => {
-        const fetchDashboardData = async () => {
-            try {
-                setLoading(true);
-                const today = new Date();
-                const todayStart = new Date(today); todayStart.setHours(0, 0, 0, 0);
-                const todayEnd = new Date(today); todayEnd.setHours(23, 59, 59, 999);
+    const stats = data?.stats || { omzet: 0, transactionCount: 0, profit: 0 };
+    const historyToken = data?.historyToken || [];
+    const recentSales = data?.recentSales || [];
+    const weeklySales = data?.weeklySales || [];
 
-                // --- 1. STATISTIK HARI INI ---
-                const { data: todayTrx } = await supabase
-                    .from('transactions')
-                    .select('*')
-                    .gte('date', todayStart.toISOString())
-                    .lte('date', todayEnd.toISOString())
-                    .eq('status', 'paid');
+    if (error) console.error("Dashboard Fetch Error:", error);
 
-                let totalOmzet = 0;
-                let txCount = 0;
-                if (todayTrx) {
-                    txCount = todayTrx.length;
-                    totalOmzet = todayTrx.reduce((sum, t) => sum + (Number(t.total_amount) || 0), 0);
-                }
-
-                setStats({
-                    omzet: totalOmzet,
-                    transactionCount: txCount,
-                    profit: totalOmzet * 0.4 // Asumsi profit 40%
-                });
-
-                // --- 2. GRAFIK MINGGUAN (7 HARI TERAKHIR) ---
-                const sevenDaysAgo = subDays(today, 6);
-                const { data: weekTrx } = await supabase
-                    .from('transactions')
-                    .select('date, total_amount')
-                    .gte('date', sevenDaysAgo.toISOString())
-                    .eq('status', 'paid');
-
-                const chartData: DailySales[] = [];
-                for (let i = 6; i >= 0; i--) {
-                    const d = subDays(today, i);
-                    const dateStr = format(d, 'yyyy-MM-dd');
-
-                    const dayTotal = weekTrx
-                        ?.filter(t => format(new Date(t.date), 'yyyy-MM-dd') === dateStr)
-                        .reduce((sum, t) => sum + Number(t.total_amount), 0) || 0;
-
-                    chartData.push({
-                        date: dateStr,
-                        total: dayTotal,
-                        dayName: format(d, 'EEE', { locale: id })
-                    });
-                }
-                setWeeklySales(chartData);
-
-                // --- 3. RIWAYAT PENJUALAN TERAKHIR (KASIR) ---
-                const { data: salesLogs } = await supabase
-                    .from('transactions')
-                    .select('*')
-                    .eq('status', 'paid')
-                    .order('date', { ascending: false })
-                    .limit(20);
-
-                setRecentSales(salesLogs || []);
-
-                // --- 4. RIWAYAT TOKEN SYSTEM (TOPUP & BIAYA) ---
-                const { data: topupLogs } = await supabase
-                    .from('topup_transactions')
-                    .select('*')
-                    .eq('status', 'paid')
-                    .order('created_at', { ascending: false })
-                    .limit(20);
-
-                const { data: usageLogs } = await supabase
-                    .from('transactions')
-                    .select('*')
-                    .eq('status', 'paid')
-                    .order('date', { ascending: false })
-                    .limit(20);
-
-                const combinedHistory: BalanceHistory[] = [];
-
-                topupLogs?.forEach((log) => {
-                    combinedHistory.push({
-                        id: `topup-${log.id}`,
-                        type: 'in',
-                        amount: log.amount,
-                        date: log.created_at,
-                        description: 'Isi Ulang Saldo',
-                        status: 'Sukses'
-                    });
-                });
-
-                usageLogs?.forEach((log) => {
-                    // Fix: Check if order_id exists to prevent substring error
-                    const orderIdShort = log.order_id ? log.order_id.substring(0, 4) : '???';
-                    combinedHistory.push({
-                        id: `use-${log.id}`,
-                        type: 'out',
-                        amount: 500,
-                        date: log.date,
-                        description: `Biaya Order #${orderIdShort}`,
-                        status: 'Terpotong'
-                    });
-                });
-
-                setHistoryToken(combinedHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-
-            } catch (error) {
-                console.error("Dashboard Error:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchDashboardData();
-    }, []);
+    // No useEffect needed for fetching!
 
     // Helper cari nilai max untuk tinggi grafik
-    const maxChartValue = Math.max(...weeklySales.map(d => d.total), 1);
+    const maxChartValue = Math.max(...weeklySales.map((d: any) => d.total), 1);
 
     return (
         <div className="min-h-screen bg-slate-50 p-6 pb-24">

@@ -1,20 +1,30 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/store/authContext';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Lock, Loader2, CreditCard } from 'lucide-react';
-import Login from '@/pages/Login';
-import Dashboard from '@/pages/Dashboard';
-import POS from '@/pages/POS';
-import Products from '@/pages/Products';
-import Assistant from '@/pages/Assistant';
-import Kitchen from '@/pages/Kitchen';
-import CustomerMenu from '@/pages/CustomerMenu';
-import TopUp from '@/pages/TopUp';
-import Settings from '@/pages/Settings';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Layout from '@/components/Layout';
+
+// -- Lazy Load Pages --
+const Login = lazy(() => import('@/pages/Login'));
+const Dashboard = lazy(() => import('@/pages/Dashboard'));
+const POS = lazy(() => import('@/pages/POS'));
+const Products = lazy(() => import('@/pages/Products'));
+const Assistant = lazy(() => import('@/pages/Assistant'));
+const Kitchen = lazy(() => import('@/pages/Kitchen'));
+const CustomerMenu = lazy(() => import('@/pages/CustomerMenu'));
+const TopUp = lazy(() => import('@/pages/TopUp'));
+const Settings = lazy(() => import('@/pages/Settings'));
+
+// Loading Fallback Component
+const PageLoader = () => (
+  <div className="flex h-full w-full items-center justify-center p-20">
+    <Loader2 className="h-10 w-10 animate-spin text-slate-300" />
+  </div>
+);
 
 // 1. Komponen Layar Terkunci
 const LockedScreen = () => {
@@ -84,46 +94,54 @@ const AppRoutes = () => {
   }
 
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/menu" element={<CustomerMenu />} />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/menu" element={<CustomerMenu />} />
 
-      <Route element={<ProtectedRoute />}>
-        {/* Jika Locked, Layout (Sidebar) tidak ditampilkan di halaman TopUp 
-            agar user fokus bayar saja
-        */}
-        {isLocked ? (
-          <Route path="/topup" element={<TopUp />} />
-        ) : (
-          <Route element={<Layout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/pos" element={<POS />} />
+        <Route element={<ProtectedRoute />}>
+          {/* Jika Locked, Layout (Sidebar) tidak ditampilkan di halaman TopUp 
+              agar user fokus bayar saja
+          */}
+          {isLocked ? (
             <Route path="/topup" element={<TopUp />} />
-            <Route path="/kitchen" element={<Kitchen />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/assistant" element={<Assistant />} />
-            <Route path="/settings" element={<Settings />} />
+          ) : (
+            <Route element={<Layout />}>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/pos" element={<POS />} />
+              <Route path="/topup" element={<TopUp />} />
+              <Route path="/kitchen" element={<Kitchen />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/assistant" element={<Assistant />} />
+              <Route path="/settings" element={<Settings />} />
 
-          </Route>
-        )}
-      </Route>
+            </Route>
+          )}
+        </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </Suspense>
   );
 };
+
+import { ToastProvider } from '@/store/ToastContext';
+
+// ...
 
 // 3. Komponen Utama
 function App() {
   return (
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <ErrorBoundary>
-            <AppRoutes />
-          </ErrorBoundary>
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <ErrorBoundary>
+              <AppRoutes />
+            </ErrorBoundary>
+          </AuthProvider>
+        </ToastProvider>
       </QueryClientProvider>
     </BrowserRouter>
   );

@@ -14,6 +14,17 @@ export function usePendingBills() {
 }
 
 /**
+ * Hook to fetch active kitchen orders
+ */
+export function useKitchenOrders() {
+    return useQuery({
+        queryKey: ['transactions', 'kitchen'],
+        queryFn: () => TransactionService.fetchKitchenOrders(),
+        refetchInterval: 10000, // Sync fallback
+    });
+}
+
+/**
  * Hook for Transaction Mutations
  */
 export function useTransactionMutations() {
@@ -35,8 +46,18 @@ export function useTransactionMutations() {
         }
     });
 
+    // New: Update Status (Kitchen)
+    const updateStatus = useMutation({
+        mutationFn: (data: { id: string, status: string }) =>
+            TransactionService.updateTransactionStatus(data.id, data.status),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
+        }
+    });
+
     return {
         createTransaction,
-        finalizeTransaction
+        finalizeTransaction,
+        updateStatus
     };
 }

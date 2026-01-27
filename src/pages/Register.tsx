@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,11 +5,13 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useNavigate, Link } from 'react-router-dom';
 import { Loader2, ArrowLeft } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
-import './Login.css'; // Re-use styling login
+import { useToast } from '@/store/ToastContext';
+import { AuthService } from '@/services/AuthService';
+import './Login.css';
 
 export default function Register() {
     const navigate = useNavigate();
+    const { showToast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -24,7 +25,6 @@ export default function Register() {
         e.preventDefault();
         setError('');
 
-        // Validasi
         if (formData.pin !== formData.confirmPin) {
             setError('PIN tidak sama!');
             return;
@@ -38,35 +38,18 @@ export default function Register() {
         setIsLoading(true);
 
         try {
-            // 1. Cek apakah No HP sudah terdaftar
-            const { data: existingUser } = await supabase
-                .from('users')
-                .select('id')
-                .eq('phone', formData.phone)
-                .single();
+            const result = await AuthService.register(formData.name, formData.phone, formData.pin);
 
-            if (existingUser) {
-                throw new Error('Nomor HP sudah terdaftar!');
+            if (!result.success) {
+                throw new Error(result.error);
             }
 
-            // 2. Daftar User Baru (Role: OWNER)
-            const { error: insertError } = await supabase
-                .from('users')
-                .insert([{
-                    name: formData.name,
-                    phone: formData.phone,
-                    pin: formData.pin, // Note: Should be hashed in production
-                    role: 'owner' // SESUAI REQUEST: Langsung jadi Admin/Owner
-                }]);
-
-            if (insertError) throw insertError;
-
-            // Sukses
-            alert('Registrasi Berhasil! Silahkan Login.');
+            showToast('Registrasi Berhasil! Silahkan Login.', 'success');
             navigate('/login');
 
         } catch (err: any) {
             setError(err.message || 'Gagal mendaftar');
+            showToast(err.message || 'Gagal mendaftar', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -74,7 +57,6 @@ export default function Register() {
 
     return (
         <div className="login-container">
-            {/* Background Decorations (Sama dengan Login) */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
                 <div className="bg-blob blob-1"></div>
                 <div className="bg-blob blob-2"></div>

@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { X, CreditCard, Banknote, Loader2, QrCode } from 'lucide-react';
-import { supabase } from '@/lib/supabase'; // Pastikan path ini benar
+import { supabase } from '@/lib/supabase';
+import { useToast } from '@/store/ToastContext'; // NEW
 
 // --- FIX 1: Definisikan window.snap agar TypeScript tidak marah ---
 declare global {
@@ -26,6 +27,7 @@ export default function CheckoutModal({ isOpen, onClose, totalAmount, onProcessP
     const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'QRIS'>('CASH');
     const [cashGiven, setCashGiven] = useState<string>('');
     const [loading, setLoading] = useState(false);
+    const { showToast } = useToast(); // NEW Hook
 
     // Pecahan Uang untuk Shortcut
     const moneyShortcuts = [20000, 50000, 100000];
@@ -49,7 +51,7 @@ export default function CheckoutModal({ isOpen, onClose, totalAmount, onProcessP
         if (paymentMethod === 'CASH') {
             const given = parseInt(cashGiven.replace(/\./g, '')) || 0;
             if (given < totalAmount) {
-                alert("Uang tunai kurang!");
+                showToast("Uang tunai kurang!", "error"); // Replaced Alert
                 return;
             }
             // Proses Cash (Langsung panggil parent)
@@ -88,30 +90,32 @@ export default function CheckoutModal({ isOpen, onClose, totalAmount, onProcessP
                 // 3. Munculkan Popup Snap
                 window.snap.pay(data.token, {
                     onSuccess: function (result: any) {
-                        console.log("Payment Success:", result); // --- FIX 2: Gunakan variable result
+                        console.log("Payment Success:", result);
                         // Beri tahu parent bahwa pembayaran sukses via QRIS
                         onProcessPayment('QRIS', totalAmount, 0);
                         setLoading(false);
+                        showToast("Pembayaran Berhasil!", "success"); // NEW
                     },
                     onPending: function (result: any) {
-                        console.log("Payment Pending:", result); // --- FIX 2: Gunakan variable result
-                        alert("Pembayaran tertunda/belum selesai.");
+                        console.log("Payment Pending:", result);
+                        showToast("Pembayaran tertunda/belum selesai.", "info"); // Replaced alert
                         setLoading(false);
                     },
                     onError: function (result: any) {
-                        console.log("Payment Error:", result); // --- FIX 2: Gunakan variable result
-                        alert("Pembayaran gagal!");
+                        console.log("Payment Error:", result);
+                        showToast("Pembayaran gagal!", "error"); // Replaced alert
                         setLoading(false);
                     },
                     onClose: function () {
                         console.log("Customer closed the popup without finishing the payment");
+                        showToast("Pembayaran dibatalkan", "info"); // NEW
                         setLoading(false);
                     }
                 });
 
             } catch (error: any) {
                 console.error("Payment Error:", error);
-                alert("Terjadi kesalahan sistem pembayaran: " + error.message);
+                showToast("Terjadi kesalahan sistem pembayaran: " + error.message, "error"); // Replaced alert
                 setLoading(false);
             }
         }

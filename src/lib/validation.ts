@@ -17,10 +17,24 @@ export const ProductSchema = z.object({
     cost: z.number().min(0).optional()
 });
 
+
 export const IngredientSchema = z.object({
     name: z.string().min(3, "Nama bahan minimal 3 karakter"),
     stock: z.number().min(0),
     min_stock: z.number().min(0),
     cost: z.number().min(0),
     unit: z.string().min(1, "Satuan wajib diisi")
+});
+
+export const TransactionSchema = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        product_id: z.string(),
+        name: z.string(),
+        price: z.number().min(0),
+        quantity: z.number().min(1)
+    })).min(1, "Minimal harus ada 1 item"),
+    total_amount: z.number().min(0),
+    payment_method: z.enum(['cash', 'qris', 'transfer', 'pending']), // Pending for kitchen orders
+    customer_name: z.string().optional()
 });

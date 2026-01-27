@@ -8,19 +8,10 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { extractReceiptData } from '@/lib/gemini';
-import { ProductService } from '@/services/ProductService';
+import { ProductService } from '@/services/ProductService'; // Used for recipes
+import { useProducts, useProductMutations } from '@/hooks/useProducts';
 import { ProductSchema } from '@/lib/validation';
 import './Products.css';
-
-interface Product {
-    id: string;
-    name: string;
-    category: string;
-    price: number;
-    stock: number; // Stok produk jadi (opsional)
-    min_stock: number;
-    image_url?: string;
-}
 
 interface Ingredient {
     id: string;
@@ -44,12 +35,15 @@ const formatRupiah = (num: number) =>
 
 export default function Products() {
     const [activeTab, setActiveTab] = useState<'product' | 'ingredient'>('product');
-    const [items, setItems] = useState<(Product | Ingredient)[]>([]);
-    const [allIngredients, setAllIngredients] = useState<Ingredient[]>([]); // Untuk dropdown resep
-    const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
+
+    // --- React Query ---
+    const { data: items = [], isLoading: loading } = useProducts();
+    const { createProduct, updateProduct, deleteProduct, bulkCreateIngredients } = useProductMutations();
+
+    const [allIngredients, setAllIngredients] = useState<Ingredient[]>([]); // Untuk dropdown resep (TODO: Refactor to hook optionally)
 
     // State Modal & Toast
+    const [search, setSearch] = useState('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -76,40 +70,27 @@ export default function Products() {
         setTimeout(() => setToast(null), 3000);
     };
 
-    // --- FETCH DATA UTAMA ---
-    const fetchData = async () => {
-        try {
-            setLoading(true);
-            const tableName = activeTab === 'product' ? 'products' : 'ingredients';
-            const { data, error } = await supabase.from(tableName).select('*').order('created_at', { ascending: false });
-            if (error) throw error;
-            setItems(data || []);
+    // --- FILTER ---
+    // Filter locally for now effectively
+    const filteredItems = items.filter((item: any) => {
+        const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
+        const matchesTab = activeTab === 'product' ? item.type !== 'ingredient' : item.type === 'ingredient';
+        return matchesSearch && matchesTab;
+    });
 
-            // Jika sedang di tab produk, ambil juga daftar semua bahan baku untuk dropdown resep
-            if (activeTab === 'product') {
-                const { data: ingr } = await supabase.from('ingredients').select('*');
-                setAllIngredients(ingr || []);
-            }
-        } catch (error: any) {
-            console.error("Error fetching:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
+    // Populate ingredients for dropdown (Quick fix: derive from items)
     useEffect(() => {
-        setItems([]);
-        fetchData();
-    }, [activeTab]);
+        if (items) {
+            const ingredients = items.filter((i: any) => i.type === 'ingredient') as Ingredient[];
+            setAllIngredients(ingredients);
+        }
+    }, [items]);
 
     // --- FETCH RESEP SAAT EDIT PRODUK ---
     const fetchRecipe = async (productId: string) => {
-        const { data, error } = await supabase
-            .from('product_recipes')
-            .select('ingredient_id, amount, ingredients(name, unit)')
-            .eq('product_id', productId);
-
-        if (data) {
+        try {
+            const data = await ProductService.getProductRecipes(productId);
+            // Mapping existing data structure
             const mappedRecipe = data.map((r: any) => ({
                 ingredient_id: r.ingredient_id,
                 ingredient_name: r.ingredients?.name,
@@ -117,6 +98,8 @@ export default function Products() {
                 amount: r.amount
             }));
             setRecipe(mappedRecipe);
+        } catch (error) {
+            console.error("Failed to fetch recipe", error);
         }
     };
 
@@ -212,8 +195,9 @@ export default function Products() {
                     price: 0, // Default for ingredient
                     type: 'ingredient' as const
                 }));
-                await ProductService.bulkCreateIngredients(payload);
-                showToast("Berhasil!", 'success'); fetchData(); setIsDialogOpen(false); return;
+                // Use Query Mutation
+                await bulkCreateIngredients.mutateAsync(payload);
+                showToast("Berhasil!", 'success'); setIsDialogOpen(false); return;
             }
 
             // B. IMAGE UPLOAD
@@ -233,7 +217,7 @@ export default function Products() {
                 if (!valResult.success) {
                     // Safe access to Zod error
                     const zodError = valResult.error;
-                    const firstMessage = zodError.errors?.[0]?.message || zodError.issues?.[0]?.message || 'Input tidak valid';
+                    const firstMessage = zodError.issues?.[0]?.message || 'Input tidak valid';
                     showToast(firstMessage, 'error');
                     return;
                 }
@@ -263,30 +247,18 @@ export default function Products() {
 
             // C. SAVE (CREATE / UPDATE)
             if (editingId) {
-                await ProductService.updateProduct(editingId, payload);
+                await updateProduct.mutateAsync({ id: editingId, updates: payload });
             } else {
-                const result = await ProductService.createProduct(payload);
+                const result = await createProduct.mutateAsync(payload) as any;
                 if (activeTab === 'product') productId = result.id;
             }
 
             // D. SAVE RECIPE (If Product)
             if (activeTab === 'product' && productId) {
-                // Determine if we need to update recipes. For simplicity, we can do it here or move to service.
-                // Since recipe logic is tied to product_recipes table which wasn't fully in ProductService yet, let's keep it here or add to service.
-                // Refactoring: Kept here for now to minimize risk securely, but using Supabase directly as ProductService didn't cover recipes yet.
-                await supabase.from('product_recipes').delete().eq('product_id', productId);
-                if (recipe.length > 0) {
-                    const recipePayload = recipe.map(r => ({
-                        product_id: productId,
-                        ingredient_id: r.ingredient_id,
-                        amount: r.amount
-                    }));
-                    await supabase.from('product_recipes').insert(recipePayload);
-                }
+                await ProductService.updateProductRecipes(productId, recipe);
             }
 
             showToast("Data tersimpan!", 'success');
-            fetchData();
             setIsDialogOpen(false);
 
         } catch (error: any) {
@@ -299,8 +271,7 @@ export default function Products() {
     const handleDelete = async (id: string) => {
         if (!confirm("Hapus?")) return;
         try {
-            await ProductService.deleteProduct(id);
-            fetchData();
+            await deleteProduct.mutateAsync(id);
         } catch (error: any) {
             showToast("Gagal menghapus: " + error.message, 'error');
         }
@@ -344,8 +315,8 @@ export default function Products() {
         }
     };
 
-    const filteredItems = items.filter((item: any) => item.name.toLowerCase().includes(search.toLowerCase()));
     const isBulkMode = activeTab === 'ingredient' && !editingId;
+
 
 
     return (

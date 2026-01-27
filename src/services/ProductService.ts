@@ -100,6 +100,40 @@ export const ProductService = {
     },
 
     /**
+     * Get Recipes for a product
+     */
+    async getProductRecipes(productId: string) {
+        const { data, error } = await supabase
+            .from('product_recipes')
+            .select('ingredient_id, amount, ingredients(name, unit)')
+            .eq('product_id', productId);
+
+        if (error) throw error;
+        return data || [];
+    },
+
+    /**
+     * Update Recipes (Delete all + Re-insert)
+     */
+    async updateProductRecipes(productId: string, recipes: { ingredient_id: string, amount: number }[]) {
+        // Simple strategy: delete all old recipes and insert new ones
+        const { error: deleteError } = await supabase.from('product_recipes').delete().eq('product_id', productId);
+        if (deleteError) throw deleteError;
+
+        if (recipes.length > 0) {
+            const recipePayload = recipes.map(r => ({
+                product_id: productId,
+                ingredient_id: r.ingredient_id,
+                amount: r.amount
+            }));
+            const { error: insertError } = await supabase.from('product_recipes').insert(recipePayload);
+            if (insertError) throw insertError;
+        }
+
+        return true;
+    },
+
+    /**
      * Helper to Log Inventory changes (if we implement a separate log table later)
      */
     async logInventoryChange(productId: string, type: 'in' | 'out', qty: number, reason: string) {

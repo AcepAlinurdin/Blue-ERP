@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/store/authContext';
-import { TransactionService } from '@/services/TransactionService';
+import { usePendingBills, useTransactionMutations } from '@/hooks/useTransactions'; // New Hooks
 import { Loader2, Receipt, Wallet, CreditCard, Banknote, X, ChevronRight, ShoppingBag } from 'lucide-react';
 import ReceiptModal from '@/components/pos/ReceiptModal';
+import { useToast } from '@/store/ToastContext'; // NEW
 
 // --- KONFIGURASI ---
 const MIDTRANS_CLIENT_KEY = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "SB-Mid-client-GANTI_KEY_INI";
@@ -15,19 +15,19 @@ const formatRupiah = (num: number) =>
 
 export default function POS() {
     const { user } = useAuth();
+    const { showToast } = useToast(); // NEW Hook
 
-    // State Management
-    const [pendingBills, setPendingBills] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
+    // Query Hooks
+    const { data: pendingBills = [], isLoading: loading } = usePendingBills();
+    const { finalizeTransaction: finalizeMutation } = useTransactionMutations();
+
+    // UI State
     const [receiptData, setReceiptData] = useState<any>(null);
-
-    // STATE BARU: Memisahkan bill yang dipilih vs status modal terbuka
     const [selectedBill, setSelectedBill] = useState<any>(null);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
-
     const [isProcessing, setIsProcessing] = useState(false);
 
-    // --- EFFECT: Load Script Midtrans & Auto Refresh URL (Sama seperti sebelumnya) ---
+    // --- EFFECT: Load Script Midtrans & Auto Refresh URL ---
     useEffect(() => {
         const snapScript = "https://app.sandbox.midtrans.com/snap/snap.js";
         const script = document.createElement('script');
@@ -42,7 +42,7 @@ export default function POS() {
     useEffect(() => {
         const query = new URLSearchParams(window.location.search);
         if (query.get('transaction_status') || query.get('order_id')) {
-            fetchPendingBills();
+            // Invalidate/Refetch will happen automatically due to query key focus or we can trigger it
             setTimeout(() => {
                 const cleanUrl = window.location.origin + window.location.pathname;
                 window.history.replaceState({}, document.title, cleanUrl);
@@ -50,31 +50,10 @@ export default function POS() {
         }
     }, []);
 
-    const fetchPendingBills = async () => {
-        setLoading(true);
+    // --- FUNCTION: Finalisasi & Payment ---
+    const handleFinalize = async (bill: any, method: string) => {
         try {
-            const data = await TransactionService.fetchPendingBills();
-            setPendingBills(data);
-        } catch (error) {
-            console.error("Error fetching bills:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchPendingBills();
-        const channel = supabase
-            .channel('pos-bills')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => fetchPendingBills())
-            .subscribe();
-        return () => { channel.unsubscribe(); };
-    }, []);
-
-    // --- FUNCTION: Finalisasi & Payment (Logika Sama) ---
-    const finalizeTransaction = async (bill: any, method: string) => {
-        try {
-            await TransactionService.finalizeTransaction(bill.id, user?.id as string, method);
+            await finalizeMutation.mutateAsync({ billId: bill.id, userId: user?.id as string, method });
 
             const receiptItems = bill.transaction_items.map((item: any) => ({
                 ...item,
@@ -94,10 +73,11 @@ export default function POS() {
 
             setSelectedBill(null);
             setShowPaymentModal(false); // Tutup modal
-            fetchPendingBills();
+            showToast("Pembayaran Berhasil!", "success"); // NEW
 
         } catch (error: any) {
-            alert('Gagal update database: ' + error.message);
+            console.error(error);
+            showToast('Gagal update database: ' + error.message, 'error'); // Replaced alert
         } finally {
             setIsProcessing(false);
         }
@@ -108,7 +88,7 @@ export default function POS() {
         setIsProcessing(true);
 
         if (method === 'cash') {
-            await finalizeTransaction(selectedBill, 'cash');
+            await handleFinalize(selectedBill, 'cash');
             return;
         }
 
@@ -133,14 +113,23 @@ export default function POS() {
 
                 // @ts-ignore
                 window.snap.pay(data.token, {
-                    onSuccess: () => finalizeTransaction(selectedBill, 'midtrans'),
-                    onPending: () => { alert("Menunggu pembayaran..."); setIsProcessing(false); },
-                    onError: () => { alert("Pembayaran gagal!"); setIsProcessing(false); },
-                    onClose: () => setIsProcessing(false)
+                    onSuccess: () => handleFinalize(selectedBill, 'midtrans'),
+                    onPending: () => {
+                        showToast("Menunggu pembayaran...", "info"); // Replaced alert
+                        setIsProcessing(false);
+                    },
+                    onError: () => {
+                        showToast("Pembayaran gagal!", "error"); // Replaced alert
+                        setIsProcessing(false);
+                    },
+                    onClose: () => {
+                        showToast("Pembayaran dibatalkan", "info"); // NEW
+                        setIsProcessing(false);
+                    }
                 });
 
             } catch (error: any) {
-                alert('Gagal memproses Midtrans: ' + error.message);
+                showToast('Gagal memproses Midtrans: ' + error.message, 'error'); // Replaced alert
                 setIsProcessing(false);
             }
         }

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/store/authContext';
 import { ArrowLeft, Wallet, CreditCard, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
+import { useToast } from '@/store/ToastContext';
+import { TransactionService } from '@/services/TransactionService';
 
 // URL Edge Function (Pastikan URL ini benar sesuai project kamu)
 const EDGE_FUNCTION_URL = "https://lwgdqaujnkyldbzxunak.supabase.co/functions/v1/midtrans-token";
@@ -10,6 +12,7 @@ const EDGE_FUNCTION_URL = "https://lwgdqaujnkyldbzxunak.supabase.co/functions/v1
 export default function TopUp() {
     const navigate = useNavigate();
     const { refreshBalance } = useAuth();
+    const { showToast } = useToast();
     const [amount, setAmount] = useState<string>('');
     const [loading, setLoading] = useState(false);
 
@@ -37,21 +40,15 @@ export default function TopUp() {
         const nominal = parseInt(amount.replace(/\./g, '')); // Hapus titik jika ada
 
         if (!nominal || nominal < 10000) {
-            alert("Minimal Top Up Rp 10.000");
+            showToast("Minimal Top Up Rp 10.000", "error");
             return;
         }
 
         setLoading(true);
 
         try {
-            // A. Buat Transaksi di Database Supabase (Status: Pending)
-            const { data: trx, error: dbError } = await supabase
-                .from('topup_transactions')
-                .insert([{ amount: nominal, status: 'pending' }])
-                .select()
-                .single();
-
-            if (dbError) throw new Error("Gagal menyimpan transaksi: " + dbError.message);
+            // A. Buat Transaksi di Database Supabase (Status: Pending) via Service
+            const trx = await TransactionService.createTopUp(nominal);
 
             // B. Generate Order ID yang PENDEK (Solusi Error 'Too Long')
             // Format: TOPUP-8CharUUID-Timestamp (Total ~26 karakter)
@@ -91,40 +88,33 @@ export default function TopUp() {
             // @ts-ignore
             window.snap.pay(data.token, {
                 onSuccess: async function (result: any) {
-                    // Update status jadi PAID di database
-                    await supabase
-                        .from('topup_transactions')
-                        .update({
-                            status: 'paid',
-                            payment_method: result.payment_type
-                        })
-                        .eq('id', trx.id);
+                    // Update status jadi PAID di database via Service
+                    await TransactionService.completeTopUp(trx.id, result.payment_type);
 
                     // Refresh balance immediately
                     await refreshBalance();
 
-                    alert("✅ Top Up Berhasil! Saldo Token telah bertambah.");
+                    showToast("✅ Top Up Berhasil! Saldo Token telah bertambah.", "success");
                     navigate('/dashboard');
-                    // Removed window.location.reload() as we now have realtime/manual refresh
                 },
                 onPending: function (result: any) {
-                    alert("⏳ Menunggu pembayaran...");
+                    showToast("⏳ Menunggu pembayaran...", "info");
                     setLoading(false);
                 },
                 onError: function (result: any) {
                     console.error("Midtrans Error:", result);
-                    alert("❌ Pembayaran gagal!");
+                    showToast("❌ Pembayaran gagal!", "error");
                     setLoading(false);
                 },
                 onClose: function () {
-                    alert("⚠️ Pembayaran dibatalkan");
+                    showToast("⚠️ Pembayaran dibatalkan", "warning");
                     setLoading(false);
                 }
             });
 
         } catch (error: any) {
             console.error("TopUp Error:", error);
-            alert("Terjadi kesalahan: " + error.message);
+            showToast("Terjadi kesalahan: " + error.message, "error");
             setLoading(false);
         }
     };

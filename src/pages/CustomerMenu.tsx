@@ -14,7 +14,10 @@ interface CartItem {
     note?: string;
 }
 
+import { useToast } from '@/store/ToastContext'; // NEW
+
 export default function CustomerMenu() {
+    const { showToast } = useToast(); // NEW Hook
     const [products, setProducts] = useState<any[]>([]);
     const [cart, setCart] = useState<CartItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -40,6 +43,7 @@ export default function CustomerMenu() {
             setProducts(data.filter((p: any) => p.type !== 'ingredient'));
         } catch (error) {
             console.error("Failed to fetch products", error);
+            showToast("Gagal memuat menu.", "error"); // Use Toast
         } finally {
             setLoading(false);
         }
@@ -54,6 +58,7 @@ export default function CustomerMenu() {
             return [...prev, { id: product.id, name: product.name, price: product.price, quantity: 1, image_url: product.image_url }];
         });
         setIsCartOpen(true);
+        showToast("Menu ditambahkan!", "success"); // Feedback
     };
 
     const removeFromCart = (id: string) => {
@@ -78,7 +83,10 @@ export default function CustomerMenu() {
 
     const handleSubmitOrder = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!customerName.trim() || !tableNumber.trim() || cart.length === 0) return;
+        if (!customerName.trim() || !tableNumber.trim() || cart.length === 0) {
+            showToast("Mohon lengkapi data pesanan.", "error");
+            return;
+        }
 
         setIsSubmitting(true);
         try {
@@ -101,7 +109,7 @@ export default function CustomerMenu() {
             setCustomerName('');
             setTableNumber('');
         } catch (error: any) {
-            alert('Gagal membuat pesanan: ' + error.message);
+            showToast('Gagal membuat pesanan: ' + error.message, 'error');
         } finally {
             setIsSubmitting(false);
         }

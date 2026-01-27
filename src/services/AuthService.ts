@@ -76,5 +76,38 @@ export const AuthService = {
     async logout() {
         // Clear local storage logic if needed here, 
         // mainly handled in Context but good to have a placeholder.
+    },
+
+    async register(name: string, phone: string, pin: string): Promise<AuthResult> {
+        try {
+            // 1. Check existing
+            const { data: existingUser } = await supabase
+                .from('users')
+                .select('id')
+                .eq('phone', phone)
+                .single();
+
+            if (existingUser) {
+                return { success: false, error: 'Nomor HP sudah terdaftar!' };
+            }
+
+            // 2. Insert (Role: OWNER default as requested)
+            const { error: insertError } = await supabase
+                .from('users')
+                .insert([{
+                    name,
+                    phone,
+                    pin, // Note: Should be hashed in production if strict mode enabled
+                    role: 'owner'
+                }]);
+
+            if (insertError) throw insertError;
+
+            return { success: true };
+
+        } catch (err: any) {
+            console.error("Register Error:", err);
+            return { success: false, error: err.message || 'Gagal mendaftar' };
+        }
     }
 };

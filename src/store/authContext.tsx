@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { AuthService } from '@/services/AuthService';
+import { useToast } from '@/store/ToastContext'; // Import useToast
 
 export type UserRole = 'owner' | 'cashier' | 'kitchen';
 
@@ -24,6 +25,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+    const { showToast } = useToast(); // Initialize Hook
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isLocked, setIsLocked] = useState(false); // Default tidak terkunci
@@ -73,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             timeoutId = setTimeout(() => {
                 console.log("Auto logout due to inactivity");
                 logout();
-                alert("Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam.");
+                showToast("Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam.", "warning");
             }, IDLE_TIMEOUT);
 
             // Simpan timestamp activity (Throttled: update tiap 1 menit biar gak berat)
@@ -95,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (timeoutId) clearTimeout(timeoutId);
             events.forEach(event => document.removeEventListener(event, resetTimer));
         };
-    }, [user]);
+    }, [user, showToast]);
 
     // Update initAuth untuk cek kadaluarsa sesi saat reload
     useEffect(() => {

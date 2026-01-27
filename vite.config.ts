@@ -13,13 +13,12 @@ export default defineConfig({
   server: {
     // 1. Izinkan host Ngrok
     allowedHosts: [
-      'redhibitory-nonserviceably-vern.ngrok-free.dev'
+      ''
     ],
     // 2. Setting HMR (Hot Module Replacement) agar WebSocket tidak error
     hmr: {
-      host: 'redhibitory-nonserviceably-vern.ngrok-free.dev',
-      clientPort: 443, // Penting! Ngrok pakai port 443 (HTTPS), bukan 5173
-      protocol: 'wss', // Gunakan Secure WebSocket
+      host: '',
+      // Gunakan Secure WebSocket
     },
   },
 })

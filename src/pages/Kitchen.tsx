@@ -1,70 +1,24 @@
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Loader2, CheckCircle, Clock, ChefHat } from 'lucide-react';
-
-interface TransactionItem {
-    id: string;
-    product_id: string;
-    qty: number;
-    note?: string;
-    products: {
-        name: string;
-    } | { name: string }[]; // Supabase might return array
-}
-
-interface Transaction {
-    id: string;
-    date: string;
-    status: 'pending' | 'cooking' | 'ready' | 'completed';
-    customer_name?: string;
-    transaction_items: TransactionItem[];
-}
+import { useKitchenOrders, useKitchenMutations } from '@/hooks/useKitchenOrders'; // New Hook
+import { useQueryClient } from '@tanstack/react-query';
 
 export default function Kitchen() {
-    const [orders, setOrders] = useState<Transaction[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { data: orders = [], isLoading: loading } = useKitchenOrders();
+    const { updateStatus } = useKitchenMutations();
+    const queryClient = useQueryClient();
 
-    const fetchOrders = async () => {
-        const { data, error } = await supabase
-            .from('transactions')
-            .select(`
-                id,
-                date,
-                status,
-                customer_name,
-                transaction_items (
-                    id,
-                    product_id,
-                    qty,
-                    note,
-                    products (
-                        name
-                    )
-                )
-            `)
-            .in('status', ['pending', 'cooking', 'ready'])
-            .order('date', { ascending: true });
-
-        if (error) {
-            console.error('Error fetching orders:', error);
-        } else {
-            setOrders(data || []);
-        }
-        setLoading(false);
-    };
-
+    // Realtime Listener
     useEffect(() => {
-        fetchOrders();
-
-        // Realtime subscription
         const subscription = supabase
             .channel('kitchen-orders')
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'transactions' },
                 () => {
-                    fetchOrders();
+                    queryClient.invalidateQueries({ queryKey: ['transactions', 'kitchen'] });
                 }
             )
             .subscribe();
@@ -72,22 +26,13 @@ export default function Kitchen() {
         return () => {
             subscription.unsubscribe();
         };
-    }, []);
+    }, [queryClient]);
 
-    const updateStatus = async (id: string, newStatus: string) => {
-        const { error } = await supabase
-            .from('transactions')
-            .update({ status: newStatus })
-            .eq('id', id);
-
-        if (error) {
-            alert('Gagal update status');
-        } else {
-            // Optimistic update
-            setOrders(orders.map(o => o.id === id ? { ...o, status: newStatus as any } : o).filter(o => newStatus !== 'completed' || o.status !== 'completed'));
-            if (newStatus === 'completed') {
-                setOrders(orders.filter(o => o.id !== id));
-            }
+    const handleStatusUpdate = async (id: string, newStatus: string) => {
+        try {
+            await updateStatus.mutateAsync({ id, status: newStatus });
+        } catch (error) {
+            console.error("Failed to update status", error);
         }
     };
 
@@ -158,7 +103,7 @@ export default function Kitchen() {
                             <div className="flex gap-2 mt-auto pt-3 border-t border-black/5">
                                 {order.status === 'pending' && (
                                     <button
-                                        onClick={() => updateStatus(order.id, 'cooking')}
+                                        onClick={() => handleStatusUpdate(order.id, 'cooking')}
                                         className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-md text-sm font-semibold transition-colors"
                                     >
                                         Mulai Masak
@@ -166,7 +111,7 @@ export default function Kitchen() {
                                 )}
                                 {order.status === 'cooking' && (
                                     <button
-                                        onClick={() => updateStatus(order.id, 'ready')}
+                                        onClick={() => handleStatusUpdate(order.id, 'ready')}
                                         className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-md text-sm font-semibold transition-colors"
                                     >
                                         Siap Saji
@@ -174,7 +119,7 @@ export default function Kitchen() {
                                 )}
                                 {order.status === 'ready' && (
                                     <button
-                                        onClick={() => updateStatus(order.id, 'completed')}
+                                        onClick={() => handleStatusUpdate(order.id, 'completed')}
                                         className="flex-1 bg-slate-800 hover:bg-slate-900 text-white py-2 rounded-md text-sm font-semibold transition-colors flex items-center justify-center gap-2"
                                     >
                                         <CheckCircle size={16} /> Selesai
