@@ -24,7 +24,7 @@ export const AuthService = {
                 .from('users')
                 .select('*')
                 .eq('phone', phone)
-                .single();
+                .maybeSingle();
 
             if (error || !user) {
                 return { success: false, error: 'Nomor HP tidak ditemukan.' };
@@ -85,7 +85,7 @@ export const AuthService = {
                 .from('users')
                 .select('id')
                 .eq('phone', phone)
-                .single();
+                .maybeSingle();
 
             if (existingUser) {
                 return { success: false, error: 'Nomor HP sudah terdaftar!' };

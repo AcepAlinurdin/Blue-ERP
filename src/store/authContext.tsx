@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 .from('users')
                 .select('balance')
                 .eq('id', targetId)
-                .single();
+                .maybeSingle();
 
             if (data) {
                 const currentBalance = data.balance || 0; // Handle null/undefined

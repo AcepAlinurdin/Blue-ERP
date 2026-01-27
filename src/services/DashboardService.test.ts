@@ -24,6 +24,7 @@ describe('DashboardService', () => {
             order: vi.fn().mockReturnThis(),
             limit: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: { balance: 99000 } }),
+            maybeSingle: vi.fn().mockResolvedValue({ data: { balance: 99000 } }),
             then: (resolve: any) => resolve({
                 data: [
                     { total_amount: 50000, date: new Date().toISOString() },

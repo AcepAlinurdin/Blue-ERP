@@ -124,7 +124,7 @@ export const DashboardService = {
             .from('users')
             .select('balance')
             .eq('id', ownerId)
-            .single();
+            .maybeSingle();
 
         return {
             stats,
