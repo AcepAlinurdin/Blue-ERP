@@ -32,8 +32,8 @@ const PageLoader = () => (
 
 // 1. Komponen Layar Terkunci
 const LockedScreen = () => {
-  const { balance } = useAuth();
-  const navigate = useNavigate(); // Butuh navigate untuk pindah ke TopUp
+  const { balance, user } = useAuth(); // Destructure user here (CORRECT)
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center bg-slate-900 text-white p-6 text-center z-50 fixed inset-0">
@@ -59,8 +59,8 @@ const LockedScreen = () => {
         {/* TOMBOL ISI SALDO (PENTING AGAR TIDAK MACET) */}
         <button
           onClick={() => {
-            if (useAuth().user?.workshop_id) {
-              navigate(`/topup/${useAuth().user?.workshop_id}`);
+            if (user?.workshop_id) {
+              navigate(`/topup/${user.workshop_id}`);
             } else {
               navigate('/topup/default'); // Fallback
             }
@@ -99,7 +99,9 @@ const AppRoutes = () => {
   // Dashboard sekarang IKUT TERKUNCI agar user dipaksa Top Up
   const allowedWhenLocked = ['/topup', '/login', '/register'];
 
-  if (isLocked && !allowedWhenLocked.includes(location.pathname)) {
+  const isAllowed = allowedWhenLocked.some(path => location.pathname.startsWith(path));
+
+  if (isLocked && !isAllowed) {
     return <LockedScreen />;
   }
 

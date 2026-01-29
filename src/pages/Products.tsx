@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,8 +42,13 @@ export default function Products() {
     const { data: items = [], isLoading: loading } = useProducts();
     const { createProduct, updateProduct, deleteProduct, bulkCreateIngredients } = useProductMutations();
 
-    const [allIngredients, setAllIngredients] = useState<Ingredient[]>([]); // Untuk dropdown resep (TODO: Refactor to hook optionally)
+    // Derived state for ingredients (avoids useEffect loop)
+    const allIngredients = useMemo(() => {
+        if (!items) return [];
+        return items.filter((i: any) => i.type === 'ingredient') as Ingredient[];
+    }, [items]);
 
+    // RESTORED STATE
     // State Modal & Toast
     const [search, setSearch] = useState('');
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -80,14 +85,6 @@ export default function Products() {
         const matchesTab = activeTab === 'product' ? item.type !== 'ingredient' : item.type === 'ingredient';
         return matchesSearch && matchesTab;
     });
-
-    // Populate ingredients for dropdown (Quick fix: derive from items)
-    useEffect(() => {
-        if (items) {
-            const ingredients = items.filter((i: any) => i.type === 'ingredient') as Ingredient[];
-            setAllIngredients(ingredients);
-        }
-    }, [items]);
 
     // --- FETCH RESEP SAAT EDIT PRODUK ---
     const fetchRecipe = async (productId: string) => {
