@@ -22,7 +22,7 @@ export const TransactionService = {
         const { data, error } = await supabase
             .from('transactions')
             .select(`*, transaction_items!fk_items_transaction (*, products!fk_items_product (name, image_url))`)
-            .eq('status', 'completed')
+            .eq('status', 'ready')
             .eq('workshop_id', workshopId)
             .is('cashier_id', null)
             .order('date', { ascending: true });
@@ -159,13 +159,14 @@ export const TransactionService = {
     /**
      * Top Up Transactions
      */
-    async createTopUp(amount: number, ownerId: string) {
+    async createTopUp(amount: number, ownerId: string, workshopId: string) {
         const { data: trx, error } = await supabase
             .from('topup_transactions')
             .insert([{
                 amount,
                 status: 'pending',
-                owner_id: ownerId
+                owner_id: ownerId,
+                workshop_id: workshopId
             }])
             .select()
             .single();

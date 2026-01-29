@@ -48,8 +48,8 @@ export default function TopUp() {
 
         try {
             // A. Buat Transaksi di Database Supabase (Status: Pending) via Service
-            if (!user?.id) throw new Error("User tidak ditemukan");
-            const trx = await TransactionService.createTopUp(nominal, user.id);
+            if (!user?.id || !user?.workshop_id) throw new Error("User/Toko tidak ditemukan");
+            const trx = await TransactionService.createTopUp(nominal, user.id, user.workshop_id);
 
             // B. Generate Order ID yang PENDEK (Solusi Error 'Too Long')
             // Format: TOPUP-8CharUUID-Timestamp (Total ~26 karakter)
