@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/store/authContext';
+import { useToast } from '@/store/ToastContext';
 import { LoginSchema } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,32 +16,49 @@ export default function Login() {
     const { login, isLoading } = useAuth();
     const navigate = useNavigate();
     const [error, setError] = useState('');
+    const { showToast } = useToast();
 
     const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+        e.preventDefault(); // STOP RELOAD
         setError('');
 
-        // 1. Zod Validation
-        const validation = LoginSchema.safeParse({ phone, pin });
-        if (!validation.success) {
-            // Ambil pesan error pertama
-            const zodError = validation.error;
-            const firstError = zodError.issues?.[0]?.message || 'Input tidak valid';
-            setError(firstError);
-            return;
-        }
+        try {
+            // 1. Zod Validation
+            const validation = LoginSchema.safeParse({ phone, pin });
 
-        // 2. Auth Process
-        const result = await login(phone, pin);
-        if (result.success && result.workshopId) {
-            // DIRECT NAVIGATION (Bypass RootRedirect to avoid race conditions)
-            if (result.role === 'cashier') {
-                navigate(`/pos/${result.workshopId}`, { replace: true });
-            } else {
-                navigate(`/dashboard/${result.workshopId}`, { replace: true });
+            if (!validation.success) {
+                const zodError = validation.error;
+                const firstError = zodError.issues?.[0]?.message || 'Input tidak valid';
+                setError(firstError);
+                showToast(firstError, 'error');
+                return;
             }
-        } else {
-            setError(result.error || 'Login gagal / Data Workshop tidak ditemukan');
+
+            // 2. Auth Process
+            const result = await login(phone, pin);
+
+            if (result.success && result.workshopId) {
+                showToast('Login Berhasil!', 'success');
+
+                // FORCE HARD RELOAD (Stabil & Anti-Mental)
+                const targetUrl = result.role === 'cashier'
+                    ? `/pos/${result.workshopId}`
+                    : `/dashboard/${result.workshopId}`;
+
+                // Delay sejenak biar toast terbaca
+                setTimeout(() => {
+                    window.location.assign(targetUrl);
+                }, 500);
+
+            } else {
+                const errMsg = result.error || 'Login gagal / Data Workshop tidak ditemukan';
+                setError(errMsg);
+                showToast(errMsg, 'error');
+            }
+        } catch (err) {
+            console.error(err);
+            setError('Terjadi kesalahan sistem');
+            showToast('Terjadi kesalahan sistem', 'error');
         }
     };
 
@@ -111,6 +129,7 @@ export default function Login() {
                             </p>
                         </div>
                     </form>
+
                     <div className="footer-text">
                         <p>© 2026 BluePOS Indonesia - v1.0.0</p>
                     </div>
