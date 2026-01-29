@@ -91,7 +91,7 @@ export default function Dashboard() {
                             </div>
 
                             <Button
-                                onClick={() => navigate('/topup')}
+                                onClick={() => navigate(`/topup/${user?.workshop_id}`)}
                                 className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-6 py-6 rounded-xl shadow-lg shadow-blue-900/50 transition-all active:scale-95 w-full sm:w-auto"
                             >
                                 <PlusCircle className="mr-2 h-5 w-5" />

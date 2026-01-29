@@ -58,7 +58,13 @@ const LockedScreen = () => {
       <div className="flex flex-col gap-3 w-full max-w-sm">
         {/* TOMBOL ISI SALDO (PENTING AGAR TIDAK MACET) */}
         <button
-          onClick={() => navigate('/topup')}
+          onClick={() => {
+            if (useAuth().user?.workshop_id) {
+              navigate(`/topup/${useAuth().user?.workshop_id}`);
+            } else {
+              navigate('/topup/default'); // Fallback
+            }
+          }}
           className="px-6 py-3 bg-blue-600 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2"
         >
           <CreditCard size={18} /> Isi Saldo Sekarang
@@ -107,14 +113,14 @@ const AppRoutes = () => {
 
         <Route element={<ProtectedRoute />}>
           {/* Jika Locked, Layout (Sidebar) tidak ditampilkan di halaman TopUp 
-              agar user fokus bayar saja
-          */}
+               agar user fokus bayar saja
+            */}
           {isLocked ? (
-            <Route path="/topup" element={<TopUp />} />
+            <Route path="/topup/:workshopId" element={<TopUp />} />
           ) : (
             /* Tenant Guard Protection */
             <Route element={<TenantGuard />}>
-              <Route path="/topup" element={<TopUp />} />
+              <Route path="/topup/:workshopId" element={<TopUp />} />
               <Route element={<Layout />}>
 
                 {/* Redirect root to dashboard with workshopId */}
