@@ -81,6 +81,17 @@ const LockedScreen = () => {
   );
 };
 
+// 2b. Komponen Redirect Cerdas (Root)
+const RootRedirect = () => {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <PageLoader />;
+
+  if (user?.workshop_id) {
+    return <Navigate to={`/dashboard/${user.workshop_id}`} replace />;
+  }
+  return <Navigate to="/login" replace />;
+};
+
 // 2. Komponen Pengatur Route
 const AppRoutes = () => {
   const { isLocked, isLoading } = useAuth();
@@ -125,8 +136,8 @@ const AppRoutes = () => {
               <Route path="/topup/:workshopId" element={<TopUp />} />
               <Route element={<Layout />}>
 
-                {/* Redirect root to dashboard with workshopId */}
-                <Route path="/" element={<Navigate to="/dashboard/default-workshop" replace />} />
+                {/* Redirect root to SMART redirector */}
+                <Route path="/" element={<RootRedirect />} />
 
                 {/* Protected Routes with Workshop ID */}
                 <Route path="/dashboard/:workshopId" element={<Dashboard />} />
