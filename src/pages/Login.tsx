@@ -32,12 +32,15 @@ export default function Login() {
 
         // 2. Auth Process
         const result = await login(phone, pin);
-        if (result.success) {
-            // Redirect to ROOT ('/') 
-            // This allows App.tsx (RootRedirect) to route the user to their specific dashboard URL
-            navigate('/', { replace: true });
+        if (result.success && result.workshopId) {
+            // DIRECT NAVIGATION (Bypass RootRedirect to avoid race conditions)
+            if (result.role === 'cashier') {
+                navigate(`/pos/${result.workshopId}`, { replace: true });
+            } else {
+                navigate(`/dashboard/${result.workshopId}`, { replace: true });
+            }
         } else {
-            setError(result.error || 'Login gagal');
+            setError(result.error || 'Login gagal / Data Workshop tidak ditemukan');
         }
     };
 

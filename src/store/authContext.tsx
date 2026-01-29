@@ -15,7 +15,7 @@ export interface User {
 
 interface AuthContextType {
     user: User | null;
-    login: (phone: string, pin: string) => Promise<{ success: boolean; error?: string }>;
+    login: (phone: string, pin: string) => Promise<{ success: boolean; error?: string; workshopId?: string; role?: string }>;
     logout: () => void;
     isLoading: boolean;
     isLocked: boolean; // <--- Status baru: Terkunci atau tidak
@@ -205,7 +205,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await checkSystemBalance();
 
             setIsLoading(false);
-            return { success: true };
+            setIsLoading(false);
+            return { success: true, workshopId: userData.workshop_id, role: userData.role };
         } catch (err) {
             setIsLoading(false);
             return { success: false, error: 'Login gagal.' };
