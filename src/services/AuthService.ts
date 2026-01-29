@@ -62,7 +62,7 @@ export const AuthService = {
                     .update({ pin: hashedPin })
                     .eq('id', user.id);
 
-                console.log(`[Auth] User ${user.phone} migrated to secure PIN.`);
+
             }
 
             // 4. SELF-HEALING: Fix Missing Workshop ID
@@ -85,7 +85,7 @@ export const AuthService = {
 
                     // Update local user object
                     user.workshop_id = workshop.id;
-                    console.log(`[Auth] Auto-fixed workshop_id for user ${user.id}`);
+
                 } else {
                     console.error("[Auth] Fatal: No workshops found to link user.");
                 }

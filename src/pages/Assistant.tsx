@@ -125,7 +125,7 @@ export default function Assistant() {
             // 1. Ambil data REAL dulu dari database
             const realContextData = await getRealBusinessData(user?.id || ''); // Pass user ID
 
-            console.log("Context Data dikirim ke AI:", realContextData); // Debugging di console
+
 
             // 2. Kirim ke AI (Gemini)
             const response = await chatWithBusinessData(input, realContextData);

@@ -61,7 +61,7 @@ export default function TenantGuard() {
     // 2. ROLE PROTECTION (New)
     // Cashier Restricted Routes
     const location = useLocation();
-    console.log(`[Guard] User: ${user.name}, Role: ${user.role}, Path: ${location.pathname}`);
+
 
     if (user.role === 'cashier') {
         const allowedPaths = ['/pos', '/products'];

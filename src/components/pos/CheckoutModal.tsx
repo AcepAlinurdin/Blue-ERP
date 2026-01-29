@@ -5,8 +5,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { X, CreditCard, Banknote, Loader2, QrCode } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { CreditCard, Banknote, Loader2, QrCode } from 'lucide-react';
+
 import { useToast } from '@/store/ToastContext'; // NEW
 
 // --- FIX 1: Definisikan window.snap agar TypeScript tidak marah ---
@@ -89,25 +89,25 @@ export default function CheckoutModal({ isOpen, onClose, totalAmount, onProcessP
 
                 // 3. Munculkan Popup Snap
                 window.snap.pay(data.token, {
-                    onSuccess: function (result: any) {
-                        console.log("Payment Success:", result);
+                    onSuccess: function () {
+
                         // Beri tahu parent bahwa pembayaran sukses via QRIS
                         onProcessPayment('QRIS', totalAmount, 0);
                         setLoading(false);
                         showToast("Pembayaran Berhasil!", "success"); // NEW
                     },
-                    onPending: function (result: any) {
-                        console.log("Payment Pending:", result);
+                    onPending: function () {
+
                         showToast("Pembayaran tertunda/belum selesai.", "info"); // Replaced alert
                         setLoading(false);
                     },
-                    onError: function (result: any) {
-                        console.log("Payment Error:", result);
+                    onError: function () {
+
                         showToast("Pembayaran gagal!", "error"); // Replaced alert
                         setLoading(false);
                     },
                     onClose: function () {
-                        console.log("Customer closed the popup without finishing the payment");
+
                         showToast("Pembayaran dibatalkan", "info"); // NEW
                         setLoading(false);
                     }

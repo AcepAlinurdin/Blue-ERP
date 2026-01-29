@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/lib/supabase';
+
+
 import { useAuth } from '@/store/authContext';
 import { ArrowLeft, Wallet, CreditCard, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/store/ToastContext';
@@ -57,7 +58,7 @@ export default function TopUp() {
             const timestamp = Math.floor(Date.now() / 1000);
             const orderId = `TOPUP-${shortUuid}-${timestamp}`;
 
-            console.log("Order ID Generated:", orderId);
+
 
             // C. Minta Token ke Edge Function
             const response = await fetch(EDGE_FUNCTION_URL, {
@@ -103,7 +104,7 @@ export default function TopUp() {
                         navigate('/dashboard');
                     }
                 },
-                onPending: function (result: any) {
+                onPending: function () {
                     showToast("⏳ Menunggu pembayaran...", "info");
                     setLoading(false);
                 },

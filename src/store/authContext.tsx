@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [balance, setBalance] = useState(0);
 
     // Fungsi Cek Saldo (Multi-Tenant: Cek saldo WORKSHOP)
-    const checkSystemBalance = async (userIdStr?: string) => {
+    const checkSystemBalance = async () => {
         // We need workshop_id. If user is loaded, use user.workshop_id.
         // If not, we might need to fetch user first. 
         // Logic: checking balance requires knowing the workshop.
@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (timeoutId) clearTimeout(timeoutId);
 
             timeoutId = setTimeout(() => {
-                console.log("Auto logout due to inactivity");
+
                 logout();
                 showToast("Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam.", "warning");
             }, IDLE_TIMEOUT);
@@ -120,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             if (parsedUser) {
                 if (lastActivity && (Date.now() - parseInt(lastActivity) > IDLE_TIMEOUT)) {
-                    console.log("Session expired on load");
+
                     localStorage.removeItem('bluepos_user');
                     localStorage.removeItem('bluepos_last_activity');
                     setUser(null);
@@ -202,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem('bluepos_last_activity', Date.now().toString());
 
             // Cek saldo user ini
-            await checkSystemBalance(userData.id);
+            await checkSystemBalance();
 
             setIsLoading(false);
             return { success: true };
