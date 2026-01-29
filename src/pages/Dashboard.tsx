@@ -32,9 +32,9 @@ export default function Dashboard() {
     // --- React Query ---
     // --- React Query ---
     const { data, isLoading: loading, error } = useQuery({
-        queryKey: ['dashboard_stats', user?.id],
-        queryFn: () => DashboardService.fetchDashboardData(user?.id || ''),
-        enabled: !!user?.id,
+        queryKey: ['dashboard_stats', user?.workshop_id, user?.id],
+        queryFn: () => DashboardService.fetchDashboardData(user?.workshop_id || '', user?.id || ''),
+        enabled: !!user?.id && !!user?.workshop_id,
         refetchInterval: 30000, // Refresh every 30s
     });
 

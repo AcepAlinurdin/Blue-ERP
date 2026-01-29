@@ -8,9 +8,9 @@ import { useAuth } from '@/store/authContext';
 export function useProducts() {
     const { user } = useAuth();
     return useQuery({
-        queryKey: ['products', user?.id],
-        queryFn: () => ProductService.getAllProducts(user?.id || ''),
-        enabled: !!user?.id
+        queryKey: ['products', user?.workshop_id],
+        queryFn: () => ProductService.getAllProducts(user?.workshop_id || ''),
+        enabled: !!user?.workshop_id
     });
 }
 
@@ -21,10 +21,10 @@ export function useProductsByCategory(category: string) {
     const { user } = useAuth();
 
     return useQuery({
-        queryKey: ['products', 'category', category, user?.id],
-        queryFn: () => ProductService.getAllProducts(user?.id || ''),
+        queryKey: ['products', 'category', category, user?.workshop_id],
+        queryFn: () => ProductService.getAllProducts(user?.workshop_id || ''),
         select: (data) => data.filter((p: any) => p.category === category),
-        enabled: !!user?.id
+        enabled: !!user?.workshop_id
     });
 }
 
@@ -36,7 +36,7 @@ export function useProductMutations() {
     const { user } = useAuth();
 
     const createProduct = useMutation({
-        mutationFn: (newProduct: any) => ProductService.createProduct({ ...newProduct, owner_id: user?.id }),
+        mutationFn: (newProduct: any) => ProductService.createProduct({ ...newProduct, workshop_id: user?.workshop_id }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['products'] });
         },
@@ -59,7 +59,7 @@ export function useProductMutations() {
     // Helper for bulk ingredients
     const bulkCreateIngredients = useMutation({
         mutationFn: (ingredients: Partial<Product>[]) => {
-            const ingredientsWithOwner = ingredients.map(i => ({ ...i, owner_id: user?.id }));
+            const ingredientsWithOwner = ingredients.map(i => ({ ...i, workshop_id: user?.workshop_id }));
             // @ts-ignore
             return ProductService.bulkCreateIngredients(ingredientsWithOwner);
         },

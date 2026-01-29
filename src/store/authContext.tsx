@@ -10,6 +10,7 @@ export interface User {
     phone: string;
     name: string;
     role: UserRole;
+    workshop_id: string; // Multi-tenant support
 }
 
 interface AuthContextType {
@@ -31,20 +32,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [isLocked, setIsLocked] = useState(false); // Default tidak terkunci
     const [balance, setBalance] = useState(0);
 
-    // Fungsi Cek Saldo (Multi-Tenant: Cek saldo User)
+    // Fungsi Cek Saldo (Multi-Tenant: Cek saldo WORKSHOP)
     const checkSystemBalance = async (userIdStr?: string) => {
-        const targetId = userIdStr || user?.id;
-        if (!targetId) return;
+        // We need workshop_id. If user is loaded, use user.workshop_id.
+        // If not, we might need to fetch user first. 
+        // Logic: checking balance requires knowing the workshop.
+        const currentUser = user;
+        if (!currentUser?.workshop_id) return;
 
         try {
             const { data, error } = await supabase
-                .from('users')
+                .from('workshops')
                 .select('balance')
-                .eq('id', targetId)
+                .eq('id', currentUser.workshop_id)
                 .maybeSingle();
 
             if (data) {
-                const currentBalance = data.balance || 0; // Handle null/undefined
+                const currentBalance = data.balance || 0;
                 setBalance(currentBalance);
                 // LOGIKA UTAMA: Jika saldo < 40.000, KUNCI APLIKASI
                 if (currentBalance < 40000) {
@@ -69,8 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!user) return;
 
         const IDLE_TIMEOUT = 2 * 60 * 60 * 1000; // 2 Jam
-        // const IDLE_TIMEOUT = 10000; // Debug: 10 detik
-
         let timeoutId: NodeJS.Timeout;
 
         const resetTimer = () => {
@@ -90,11 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
         };
 
-        // Event listeners untuk mendeteksi aktivitas user
         const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
         events.forEach(event => document.addEventListener(event, resetTimer));
-
-        // Start timer pertama kali
         resetTimer();
 
         return () => {
@@ -106,7 +105,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Update initAuth untuk cek kadaluarsa sesi saat reload
     useEffect(() => {
         const initAuth = async () => {
-            // 1. Cek User LocalStorage
             const storedUser = localStorage.getItem('bluepos_user');
             const lastActivity = localStorage.getItem('bluepos_last_activity');
             const IDLE_TIMEOUT = 2 * 60 * 60 * 1000;
@@ -121,7 +119,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             if (parsedUser) {
-                // Cek apakah sesi sudah expired?
                 if (lastActivity && (Date.now() - parseInt(lastActivity) > IDLE_TIMEOUT)) {
                     console.log("Session expired on load");
                     localStorage.removeItem('bluepos_user');
@@ -129,10 +126,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     setUser(null);
                 } else {
                     setUser(parsedUser);
-                    // Update activity timestamp saat load berhasil
                     localStorage.setItem('bluepos_last_activity', Date.now().toString());
-                    // 2. Cek Saldo Database Realtime untuk user yang baru di-load
-                    await checkSystemBalance(parsedUser.id);
+                    // WARN: checkSystemBalance relies on 'user' state which might not be set yet in this closure if we call it directly? 
+                    // Better to just set user, and let the effect below trigger, OR pass workshop_id manually if refactored.
+                    // For now, let's defer balance check to when 'user' state updates or force logic here.
+                    // Actually, let's replicate logic here using parsedUser.
+                    if (parsedUser.workshop_id) {
+                        // Manual fetch
+                        const { data } = await supabase.from('workshops').select('balance').eq('id', parsedUser.workshop_id).maybeSingle();
+                        if (data) {
+                            setBalance(data.balance);
+                            setIsLocked(data.balance < 40000);
+                        }
+                    }
                 }
             }
 
@@ -142,19 +148,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         initAuth();
     }, []);
 
-    // Realtime Listener for Balance (Users Table)
+    // Realtime Listener for Balance (WORKSHOPS Table)
     useEffect(() => {
-        if (!user?.id) return;
+        if (!user?.workshop_id) return;
 
         const channel = supabase
-            .channel(`balance_${user.id}`)
+            .channel(`balance_workshop_${user.workshop_id}`)
             .on(
                 'postgres_changes',
                 {
                     event: 'UPDATE',
                     schema: 'public',
-                    table: 'users',
-                    filter: `id=eq.${user.id}`
+                    table: 'workshops',
+                    filter: `id=eq.${user.workshop_id}`
                 },
                 (payload) => {
                     const newBalance = payload.new.balance;
@@ -169,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => {
             supabase.removeChannel(channel);
         };
-    }, [user?.id]);
+    }, [user?.workshop_id]);
 
     const login = async (phone: string, pin: string) => {
         setIsLoading(true);
@@ -187,7 +193,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 id: data.id,
                 phone: data.phone,
                 name: data.name,
-                role: data.role as UserRole
+                role: data.role as UserRole,
+                workshop_id: data.workshop_id
             };
 
             setUser(userData);

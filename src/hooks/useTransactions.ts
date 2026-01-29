@@ -9,11 +9,11 @@ export function usePendingBills() {
     const { user } = useAuth();
 
     return useQuery({
-        queryKey: ['transactions', 'pending', user?.id],
-        queryFn: () => TransactionService.fetchPendingBills(user?.id || ''),
+        queryKey: ['transactions', 'pending', user?.workshop_id],
+        queryFn: () => TransactionService.fetchPendingBills(user?.workshop_id || ''),
         // Refetch often for realtime-like feel, or rely on realtime subscription later
         refetchInterval: 10000,
-        enabled: !!user?.id
+        enabled: !!user?.workshop_id
     });
 }
 
@@ -24,10 +24,10 @@ export function useKitchenOrders() {
     const { user } = useAuth();
 
     return useQuery({
-        queryKey: ['transactions', 'kitchen', user?.id],
-        queryFn: () => TransactionService.fetchKitchenOrders(user?.id || ''),
+        queryKey: ['transactions', 'kitchen', user?.workshop_id],
+        queryFn: () => TransactionService.fetchKitchenOrders(user?.workshop_id || ''),
         refetchInterval: 10000, // Sync fallback
-        enabled: !!user?.id
+        enabled: !!user?.workshop_id
     });
 }
 
@@ -36,10 +36,11 @@ export function useKitchenOrders() {
  */
 export function useTransactionMutations() {
     const queryClient = useQueryClient();
+    const { user } = useAuth();
 
     const createTransaction = useMutation({
         mutationFn: (data: { cart: CartItem[], total: number, userId: string, method: 'cash' | 'midtrans' }) =>
-            TransactionService.createTransaction(data.cart, data.total, data.userId, data.method),
+            TransactionService.createTransaction(data.cart, data.total, data.userId, user?.workshop_id || '', data.method),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
         }

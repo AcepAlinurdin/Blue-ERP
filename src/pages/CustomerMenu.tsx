@@ -1,9 +1,10 @@
-
 import { useState, useEffect } from 'react';
 import { ShoppingCart, Utensils, X, Plus, Minus, Loader2 } from 'lucide-react';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductService } from '@/services/ProductService';
 import { TransactionService } from '@/services/TransactionService';
+import { useToast } from '@/store/ToastContext';
+import { useParams } from 'react-router-dom';
 
 interface CartItem {
     id: string;
@@ -14,12 +15,8 @@ interface CartItem {
     note?: string;
 }
 
-import { useToast } from '@/store/ToastContext'; // NEW
-
-import { useAuth } from '@/store/authContext'; // NEW Import
-
 export default function CustomerMenu() {
-    const { user } = useAuth(); // NEW Hook Usage
+    const { workshopId } = useParams(); // Get workshopId from URL
     const { showToast } = useToast();
     const [products, setProducts] = useState<any[]>([]);
 
@@ -36,15 +33,15 @@ export default function CustomerMenu() {
     const categories = ['all', 'makanan', 'minuman', 'snack']; // Sesuaikan dengan data Anda
 
     useEffect(() => {
-        if (user?.id) {
-            fetchProducts(user.id);
+        if (workshopId) {
+            fetchProducts(workshopId);
         }
-    }, [user?.id]); // Depend on user.id
+    }, [workshopId]); // Depend on workshopId
 
-    const fetchProducts = async (ownerId: string) => {
+    const fetchProducts = async (wId: string) => {
         setLoading(true);
         try {
-            const data = await ProductService.getAllProducts(ownerId);
+            const data = await ProductService.getAllProducts(wId);
             // Filter only products (not ingredients)
             setProducts(data.filter((p: any) => p.type !== 'ingredient'));
         } catch (error) {
@@ -97,7 +94,7 @@ export default function CustomerMenu() {
         setIsSubmitting(true);
         try {
             // Validate Owner ID exists
-            if (!user?.id) {
+            if (!workshopId) {
                 showToast("Maaf, tidak dapat memproses pesanan (ID Toko tidak ditemukan).", 'error');
                 setIsSubmitting(false);
                 return;
@@ -116,7 +113,7 @@ export default function CustomerMenu() {
             }));
 
             // PASS OWNER ID HERE
-            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber, user.id);
+            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber, workshopId);
 
             setCompletedOrder({ id: transaction.id });
             setCart([]);

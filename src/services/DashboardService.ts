@@ -17,18 +17,18 @@ export interface DashboardData {
 }
 
 export const DashboardService = {
-    async fetchDashboardData(ownerId: string): Promise<DashboardData> {
-        if (!ownerId) throw new Error("Owner ID required");
+    async fetchDashboardData(workshopId: string, ownerId: string): Promise<DashboardData> {
+        if (!workshopId) throw new Error("Workshop ID required");
 
         const today = new Date();
         const todayStart = new Date(today); todayStart.setHours(0, 0, 0, 0);
         const todayEnd = new Date(today); todayEnd.setHours(23, 59, 59, 999);
 
-        // 1. STATISTIK HARI INI
+        // 1. STATISTIK HARI INI (Use workshop_id)
         const { data: todayTrx } = await supabase
             .from('transactions')
             .select('*')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .gte('date', todayStart.toISOString())
             .lte('date', todayEnd.toISOString())
             .eq('status', 'paid');
@@ -46,12 +46,12 @@ export const DashboardService = {
             profit: totalOmzet - (txCount * 500) // Deduction of 500 per transaction
         };
 
-        // 2. GRAFIK MINGGUAN (7 HARI TERAKHIR)
+        // 2. GRAFIK MINGGUAN (7 HARI TERAKHIR) (Use workshop_id)
         const sevenDaysAgo = subDays(today, 6);
         const { data: weekTrx } = await supabase
             .from('transactions')
             .select('date, total_amount')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .gte('date', sevenDaysAgo.toISOString())
             .eq('status', 'paid');
 
@@ -71,16 +71,17 @@ export const DashboardService = {
             });
         }
 
-        // 3. RIWAYAT PENJUALAN TERAKHIR
+        // 3. RIWAYAT PENJUALAN TERAKHIR (Use workshop_id)
         const { data: salesLogs } = await supabase
             .from('transactions')
             .select('*')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .eq('status', 'paid')
             .order('date', { ascending: false })
             .limit(20);
 
-        // 4. RIWAYAT TOKEN SYSTEM
+        // 4. RIWAYAT TOKEN SYSTEM (Topup relates to Owner, Usage relates to Workshop Transactions)
+        // Fetch Topups (Still User/Owner based)
         const { data: topupLogs } = await supabase
             .from('topup_transactions')
             .select('*')
@@ -89,10 +90,11 @@ export const DashboardService = {
             .order('created_at', { ascending: false })
             .limit(20);
 
+        // Fetch Usage (Transaction Fee - Workshop based)
         const { data: usageLogs } = await supabase
             .from('transactions')
             .select('*')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .eq('status', 'paid')
             .order('date', { ascending: false })
             .limit(20);
@@ -120,7 +122,7 @@ export const DashboardService = {
             });
         });
 
-        // 5. CURRENT BALANCE (From USERS table)
+        // 5. CURRENT BALANCE (From USERS table - Owner based)
         const { data: userData } = await supabase
             .from('users')
             .select('balance')

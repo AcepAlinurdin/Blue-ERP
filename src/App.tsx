@@ -6,7 +6,9 @@ import { queryClient } from '@/lib/queryClient';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Lock, Loader2, CreditCard } from 'lucide-react';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import TenantGuard from '@/components/TenantGuard';
 import Layout from '@/components/Layout';
+import { ToastProvider } from '@/store/ToastContext';
 
 // -- Lazy Load Pages --
 const Login = lazy(() => import('@/pages/Login'));
@@ -19,6 +21,7 @@ const Kitchen = lazy(() => import('@/pages/Kitchen'));
 const CustomerMenu = lazy(() => import('@/pages/CustomerMenu'));
 const TopUp = lazy(() => import('@/pages/TopUp'));
 const Settings = lazy(() => import('@/pages/Settings'));
+const StaffList = lazy(() => import('@/pages/StaffList')); // Staff Management
 
 // Loading Fallback Component
 const PageLoader = () => (
@@ -99,7 +102,8 @@ const AppRoutes = () => {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/menu" element={<CustomerMenu />} />
+        <Route path="/menu/:workshopId" element={<CustomerMenu />} />
+        <Route path="/kitchen/:workshopId" element={<Kitchen />} />
 
         <Route element={<ProtectedRoute />}>
           {/* Jika Locked, Layout (Sidebar) tidak ditampilkan di halaman TopUp 
@@ -108,29 +112,34 @@ const AppRoutes = () => {
           {isLocked ? (
             <Route path="/topup" element={<TopUp />} />
           ) : (
-            <Route element={<Layout />}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/pos" element={<POS />} />
+            /* Tenant Guard Protection */
+            <Route element={<TenantGuard />}>
               <Route path="/topup" element={<TopUp />} />
-              <Route path="/kitchen" element={<Kitchen />} />
-              <Route path="/products" element={<Products />} />
-              <Route path="/assistant" element={<Assistant />} />
-              <Route path="/settings" element={<Settings />} />
+              <Route element={<Layout />}>
 
+                {/* Redirect root to dashboard with workshopId */}
+                <Route path="/" element={<Navigate to="/dashboard/default-workshop" replace />} />
+
+                {/* Protected Routes with Workshop ID */}
+                <Route path="/dashboard/:workshopId" element={<Dashboard />} />
+                <Route path="/pos/:workshopId" element={<POS />} />
+
+                {/* Other pages might not need workshopId in URL yet, or can be added similarly */}
+                <Route path="/products/:workshopId" element={<Products />} />
+                <Route path="/assistant/:workshopId" element={<Assistant />} />
+                <Route path="/staff/:workshopId" element={<StaffList />} />
+                <Route path="/settings/:workshopId" element={<Settings />} />
+
+              </Route>
             </Route>
           )}
         </Route>
 
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );
 };
-
-import { ToastProvider } from '@/store/ToastContext';
-
-// ...
 
 // 3. Komponen Utama
 function App() {

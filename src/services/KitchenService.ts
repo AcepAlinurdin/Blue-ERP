@@ -22,8 +22,8 @@ export const KitchenService = {
     /**
      * Kitchen: Fetch Active Orders (Pending, Cooking, Ready)
      */
-    async fetchActiveOrders(ownerId: string) {
-        if (!ownerId) return [];
+    async fetchActiveOrders(workshopId: string) {
+        if (!workshopId) return [];
         try {
             const { data, error } = await supabase
                 .from('transactions')
@@ -34,7 +34,7 @@ export const KitchenService = {
                         products!fk_items_product (name)
                     )
                 `)
-                .eq('owner_id', ownerId)
+                .eq('workshop_id', workshopId)
                 .in('status', ['pending', 'cooking', 'ready'])
                 .order('date', { ascending: false }); // Show newest orders first for better experience
 

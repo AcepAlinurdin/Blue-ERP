@@ -15,15 +15,15 @@ export interface CartItem {
 export const TransactionService = {
 
     /**
-     * Fetch pending bills (ready for payment) for specific owner
+     * Fetch pending bills (ready for payment) for specific workshop
      */
-    async fetchPendingBills(ownerId: string) {
-        if (!ownerId) return [];
+    async fetchPendingBills(workshopId: string) {
+        if (!workshopId) return [];
         const { data, error } = await supabase
             .from('transactions')
             .select(`*, transaction_items!fk_items_transaction (*, products!fk_items_product (name, image_url))`)
             .eq('status', 'completed')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .is('cashier_id', null)
             .order('date', { ascending: true });
 
@@ -34,7 +34,7 @@ export const TransactionService = {
     /**
      * Create a new "Walk-in" transaction from Cart
      */
-    async createTransaction(cart: CartItem[], totalAmount: number, userId: string, paymentMethod: 'cash' | 'midtrans') {
+    async createTransaction(cart: CartItem[], totalAmount: number, userId: string, workshopId: string, paymentMethod: 'cash' | 'midtrans') {
         if (cart.length === 0) throw new Error("Keranjang kosong tidak bisa diproses.");
 
         // 1. Create Transaction Header
@@ -44,7 +44,8 @@ export const TransactionService = {
             status: paymentMethod === 'cash' ? 'paid' : 'pending_payment',
             customer_name: `Pelanggan ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`,
             cashier_id: userId,
-            owner_id: userId, // Assume logged in user is owner for now
+            workshop_id: workshopId, // Linked to Workshop
+            user_id: userId, // Cashier who made the sale
             date: new Date().toISOString()
         }]).select().single();
 
@@ -84,14 +85,8 @@ export const TransactionService = {
 
     /**
      * Create a Customer Order (from Menu Page)
-     * Note: In a real multi-tenant app, we need to know the target owner_id (e.g. from URL slug).
-     * For now, we omit owner_id or set it if we knew it. 
-     * Since this is public facing, it's tricky without a store ID. 
-     * Assuming for now this feature is less critical for the "fix registration" request, 
-     * OR we need to pass a targetOwnerId. 
-     * SKIPPING owner_id update here for now to avoid breaking public menu without more context.
      */
-    async createCustomerOrder(cart: CartItem[], customerName: string, tableNumber: string, targetOwnerId: string) {
+    async createCustomerOrder(cart: CartItem[], customerName: string, tableNumber: string, workshopId: string) {
         if (cart.length === 0) throw new Error("Keranjang belanja kosong.");
         if (!customerName || !tableNumber) throw new Error("Nama dan Nomor Meja wajib diisi.");
 
@@ -105,7 +100,7 @@ export const TransactionService = {
             status: 'pending',
             customer_name: fullCustomerName,
             date: new Date().toISOString(),
-            owner_id: targetOwnerId // Set Owner ID so Kitchen can see it
+            workshop_id: workshopId // Set Workshop ID
         }]).select().single();
 
         if (error) throw error;
@@ -129,8 +124,8 @@ export const TransactionService = {
     /**
      * Kitchen: Fetch Active Orders (Pending, Cooking, Ready)
      */
-    async fetchKitchenOrders(ownerId: string) {
-        if (!ownerId) return [];
+    async fetchKitchenOrders(workshopId: string) {
+        if (!workshopId) return [];
         const { data, error } = await supabase
             .from('transactions')
             .select(`
@@ -140,7 +135,7 @@ export const TransactionService = {
                     products!fk_items_product (name)
                 )
             `)
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .in('status', ['pending', 'cooking', 'ready'])
             .order('date', { ascending: false }); // Newest First
 

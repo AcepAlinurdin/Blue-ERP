@@ -96,7 +96,12 @@ export default function TopUp() {
                     await refreshBalance();
 
                     showToast("✅ Top Up Berhasil! Saldo Token telah bertambah.", "success");
-                    navigate('/dashboard');
+                    // Redirect explicit to user's dashboard
+                    if (user?.workshop_id) {
+                        navigate(`/dashboard/${user.workshop_id}`);
+                    } else {
+                        navigate('/dashboard');
+                    }
                 },
                 onPending: function (result: any) {
                     showToast("⏳ Menunggu pembayaran...", "info");

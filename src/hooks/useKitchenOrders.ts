@@ -1,17 +1,14 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { KitchenService } from '@/services/KitchenService';
-import { useAuth } from '@/store/authContext';
 
-export function useKitchenOrders() {
-    const { user } = useAuth();
 
+export function useKitchenOrders(workshopId: string | undefined) {
     return useQuery({
-        queryKey: ['transactions', 'kitchen', user?.id],
-        queryFn: () => KitchenService.fetchActiveOrders(user?.id || ''),
-        enabled: !!user?.id,
-        // We will implement realtime subscription separately, no heavy polling needed if realtime works
-        refetchInterval: 30000,
+        queryKey: ['transactions', 'kitchen', workshopId],
+        queryFn: () => KitchenService.fetchActiveOrders(workshopId || ''),
+        enabled: !!workshopId,
+        refetchInterval: 10000, // Poll every 10s for realtime feel
     });
 }
 

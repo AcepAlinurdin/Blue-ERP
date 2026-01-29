@@ -11,6 +11,7 @@ import { extractReceiptData } from '@/lib/gemini';
 import { ProductService } from '@/services/ProductService'; // Used for recipes
 import { useProducts, useProductMutations } from '@/hooks/useProducts';
 import { ProductSchema } from '@/lib/validation';
+import { useAuth } from '@/store/authContext';
 import './Products.css';
 
 interface Ingredient {
@@ -34,6 +35,7 @@ const formatRupiah = (num: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
 
 export default function Products() {
+    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState<'product' | 'ingredient'>('product');
 
     // --- React Query ---
@@ -340,52 +342,52 @@ export default function Products() {
 
                 {/* ACTION BUTTON (Split or Single) */}
                 <div className="relative">
-                    {activeTab === 'ingredient' ? (
-                        <>
-                            <button
-                                onClick={(e) => { e.stopPropagation(); setShowAddMenu(!showAddMenu); }}
-                                className="add-btn"
-                            >
-                                <Plus size={18} /> Tambah
-                            </button>
-
-                            {/* DROPDOWN MENU */}
-                            {showAddMenu && (
-                                <div className="absolute top-full right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-200">
-                                    <button
-                                        onClick={handleManualAddIngredient}
-                                        className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2"
-                                    >
-                                        <Edit size={16} className="text-blue-500" /> Input Manual
-                                    </button>
-                                    <button
-                                        onClick={handleTriggerScan}
-                                        disabled={isScanning}
-                                        className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2 border-t border-slate-50"
-                                    >
-                                        {isScanning ? <Loader2 size={16} className="animate-spin text-emerald-500" /> : <ScanLine size={16} className="text-emerald-500" />}
-                                        Scan Nota AI
-                                    </button>
-                                </div>
-                            )}
-
-                            {/* Hidden Input for Scan */}
-                            <input
-                                type="file"
-                                accept="image/*"
-                                ref={receiptInputRef}
-                                className="hidden"
-                                onChange={handleReceiptScan}
-                            />
-                        </>
-                    ) : (
-                        <button onClick={handleAddClick} className="add-btn"><Plus size={18} /> Tambah</button>
+                    {user?.role !== 'cashier' && (
+                        activeTab === 'ingredient' ? (
+                            <>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setShowAddMenu(!showAddMenu); }}
+                                    className="add-btn"
+                                >
+                                    <Plus size={18} /> Tambah
+                                </button>
+                                {/* ... (Menu dropdown remains, but wrapped in check) ... */}
+                                {showAddMenu && (
+                                    <div className="absolute top-full right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-200">
+                                        <button
+                                            onClick={handleManualAddIngredient}
+                                            className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2"
+                                        >
+                                            <Edit size={16} className="text-blue-500" /> Input Manual
+                                        </button>
+                                        <button
+                                            onClick={handleTriggerScan}
+                                            disabled={isScanning}
+                                            className="w-full text-left px-4 py-3 hover:bg-slate-50 text-sm font-medium text-slate-700 flex items-center gap-2 border-t border-slate-50"
+                                        >
+                                            {isScanning ? <Loader2 size={16} className="animate-spin text-emerald-500" /> : <ScanLine size={16} className="text-emerald-500" />}
+                                            Scan Nota AI
+                                        </button>
+                                    </div>
+                                )}
+                                {/* Hidden Input for Scan */}
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    ref={receiptInputRef}
+                                    className="hidden"
+                                    onChange={handleReceiptScan}
+                                />
+                            </>
+                        ) : (
+                            <button onClick={handleAddClick} className="add-btn"><Plus size={18} /> Tambah</button>
+                        )
                     )}
                 </div>
             </header>
 
             <div className="products-content">
-                {/* ... (Tabs & Search remain same) ... */}
+                {/* ... (Tabs & Search) ... */}
                 <div className="tabs-container">
                     <button onClick={() => setActiveTab('product')} className={`tab-btn ${activeTab === 'product' ? 'active' : ''}`}>Menu Jual</button>
                     <button onClick={() => setActiveTab('ingredient')} className={`tab-btn ${activeTab === 'ingredient' ? 'active' : ''}`}>Bahan Baku</button>
@@ -395,14 +397,16 @@ export default function Products() {
                 {loading ? <div className="text-center p-10">Loading...</div> : (
                     <div className="products-grid">
                         {filteredItems.map((item: any) => (
-                            <div key={item.id} className="product-manage-card group" onClick={() => handleEditClick(item)}>
+                            <div key={item.id} className="product-manage-card group" onClick={() => user?.role !== 'cashier' && handleEditClick(item)}>
                                 {activeTab === 'product' && (
                                     <div className="card-img-wrapper">
                                         {item.image_url ? <img src={item.image_url} className="card-img" /> : <div className="no-img"><ChefHat size={32} /></div>}
-                                        <div className="card-actions">
-                                            <div className="action-btn" onClick={(e) => { e.stopPropagation(); handleEditClick(item) }}><Edit size={16} /></div>
-                                            <div className="action-btn text-red-500" onClick={(e) => { e.stopPropagation(); handleDelete(item.id) }}><Trash2 size={16} /></div>
-                                        </div>
+                                        {user?.role !== 'cashier' && (
+                                            <div className="card-actions">
+                                                <div className="action-btn" onClick={(e) => { e.stopPropagation(); handleEditClick(item) }}><Edit size={16} /></div>
+                                                <div className="action-btn text-red-500" onClick={(e) => { e.stopPropagation(); handleDelete(item.id) }}><Trash2 size={16} /></div>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 <div className="card-details">

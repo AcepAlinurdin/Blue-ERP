@@ -1,16 +1,23 @@
 import { useAuth } from '@/store/authContext';
-import { LogOut, User, Shield, Info, Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useToast } from '@/store/ToastContext';
+import { LogOut, User, Shield, Info, Store, Copy } from 'lucide-react';
 
 export default function Settings() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { showToast } = useToast();
 
     const handleLogout = () => {
         if (window.confirm('Apakah Anda yakin ingin keluar?')) {
             logout();
             navigate('/login');
         }
+    };
+
+    const handleCopy = (text: string, label: string) => {
+        navigator.clipboard.writeText(text);
+        showToast(`${label} berhasil disalin!`, 'success');
     };
 
     return (
@@ -40,14 +47,43 @@ export default function Settings() {
                                 {user?.role || 'user'}
                             </span>
                         </div>
-                        <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+
+                        {/* ID Toko (Workshop ID) */}
+                        <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg group">
+                            <div className="flex items-center gap-3 text-slate-600">
+                                <Store size={18} />
+                                <span className="text-sm font-medium">ID Toko</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-mono text-slate-400">
+                                    {user?.workshop_id?.slice(0, 8)}...
+                                </span>
+                                <button
+                                    onClick={() => handleCopy(user?.workshop_id || '', 'ID Toko')}
+                                    className="p-1 hover:bg-slate-200 rounded text-slate-400 hover:text-blue-600 transition"
+                                >
+                                    <Copy size={14} />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* ID Pengguna (User ID) */}
+                        <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg group">
                             <div className="flex items-center gap-3 text-slate-600">
                                 <User size={18} />
                                 <span className="text-sm font-medium">ID Pengguna</span>
                             </div>
-                            <span className="text-xs font-mono text-slate-400">
-                                {user?.id?.slice(0, 8)}...
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-mono text-slate-400">
+                                    {user?.id?.slice(0, 8)}...
+                                </span>
+                                <button
+                                    onClick={() => handleCopy(user?.id || '', 'ID Pengguna')}
+                                    className="p-1 hover:bg-slate-200 rounded text-slate-400 hover:text-blue-600 transition"
+                                >
+                                    <Copy size={14} />
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -65,6 +65,32 @@ export const AuthService = {
                 console.log(`[Auth] User ${user.phone} migrated to secure PIN.`);
             }
 
+            // 4. SELF-HEALING: Fix Missing Workshop ID
+            // If DB migration failed to update this user, do it now.
+            if (!user.workshop_id) {
+                console.warn("[Auth] User missing workshop_id. Attempting auto-fix...");
+
+                // Get default workshop
+                const { data: workshop } = await supabase
+                    .from('workshops')
+                    .select('id')
+                    .limit(1)
+                    .maybeSingle();
+
+                if (workshop) {
+                    await supabase
+                        .from('users')
+                        .update({ workshop_id: workshop.id })
+                        .eq('id', user.id);
+
+                    // Update local user object
+                    user.workshop_id = workshop.id;
+                    console.log(`[Auth] Auto-fixed workshop_id for user ${user.id}`);
+                } else {
+                    console.error("[Auth] Fatal: No workshops found to link user.");
+                }
+            }
+
             return { success: true, user, migrated: needsMigration };
 
         } catch (err: any) {
@@ -95,7 +121,30 @@ export const AuthService = {
             const salt = await bcrypt.genSalt(10);
             const hashedPin = await bcrypt.hash(pin, salt);
 
-            // 3. Insert (Role: OWNER default as requested)
+            // 3. Create NEW WORKSHOP for this Owner
+            // Generate basic slug
+            const cleanName = name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            const randomSuffix = Math.floor(Math.random() * 10000);
+            const workshopSlug = `${cleanName}-${randomSuffix}`;
+            const workshopName = `Toko ${name}`;
+
+            const { data: workshop, error: workshopError } = await supabase
+                .from('workshops')
+                .insert([{
+                    name: workshopName,
+                    slug: workshopSlug,
+                    footer_msg: 'Terimakasih telah berbelanja',
+                    balance: 40000 // Free starter balance for the WORKSHOP
+                }])
+                .select()
+                .single();
+
+            if (workshopError) {
+                console.error("Workshop Creation Error:", workshopError);
+                throw new Error("Gagal membuat toko baru.");
+            }
+
+            // 4. Insert User linked to Workshop
             const { error: insertError } = await supabase
                 .from('users')
                 .insert([{
@@ -103,7 +152,8 @@ export const AuthService = {
                     phone,
                     pin: hashedPin,
                     role: 'owner',
-                    balance: 40000 // Free starter balance
+                    // balance: 40000, // REMOVED: Balance is now on Workshop
+                    workshop_id: workshop.id
                 }]);
 
             if (insertError) throw insertError;

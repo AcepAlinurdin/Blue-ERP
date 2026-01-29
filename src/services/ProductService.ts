@@ -16,14 +16,14 @@ export interface Product {
 
 export const ProductService = {
     /**
-     * Fetch all active products for a specific owner
+     * Fetch all active products for a specific workshop
      */
-    async getAllProducts(ownerId: string): Promise<Product[]> {
-        if (!ownerId) return [];
+    async getAllProducts(workshopId: string): Promise<Product[]> {
+        if (!workshopId) return [];
         const { data, error } = await supabase
             .from('products')
             .select('*')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId)
             .order('name', { ascending: true });
 
         if (error) throw error;
@@ -33,13 +33,16 @@ export const ProductService = {
     /**
      * Create a new product (with duplicate name check per owner)
      */
-    async createProduct(product: Omit<Product, 'id'> & { owner_id: string }) {
+    /**
+     * Create a new product (with duplicate name check per workshop)
+     */
+    async createProduct(product: Omit<Product, 'id'> & { workshop_id: string }) {
         // Check for duplicates
         const { data: existing } = await supabase
             .from('products')
             .select('id')
             .eq('name', product.name)
-            .eq('owner_id', product.owner_id)
+            .eq('workshop_id', product.workshop_id)
             .single();
 
         if (existing) {
@@ -87,7 +90,7 @@ export const ProductService = {
     /**
      * Bulk create ingredients (for "Belanja Stok")
      */
-    async bulkCreateIngredients(ingredients: (Partial<Product> & { owner_id: string })[]) {
+    async bulkCreateIngredients(ingredients: (Partial<Product> & { workshop_id: string })[]) {
         if (ingredients.length === 0) return [];
 
         const { data, error } = await supabase
