@@ -33,7 +33,9 @@ export default function Login() {
         // 2. Auth Process
         const result = await login(phone, pin);
         if (result.success) {
-            navigate('/dashboard');
+            // Redirect to ROOT ('/') 
+            // This allows App.tsx (RootRedirect) to route the user to their specific dashboard URL
+            navigate('/', { replace: true });
         } else {
             setError(result.error || 'Login gagal');
         }
