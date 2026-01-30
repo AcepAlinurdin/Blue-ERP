@@ -5,6 +5,8 @@ import { ProductService } from '@/services/ProductService';
 import { TransactionService } from '@/services/TransactionService';
 import { useToast } from '@/store/ToastContext';
 import { useParams } from 'react-router-dom';
+import { useAuth } from '@/store/authContext';
+import BottomNav from '@/components/BottomNav';
 
 interface CartItem {
     id: string;
@@ -18,6 +20,9 @@ interface CartItem {
 export default function CustomerMenu() {
     const { workshopId } = useParams(); // Get workshopId from URL
     const { showToast } = useToast();
+    const { user } = useAuth(); // Get user
+    const isOwner = user?.role === 'owner'; // Check role
+
     const [products, setProducts] = useState<any[]>([]);
 
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -155,7 +160,8 @@ export default function CustomerMenu() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans pb-24">
+        <div className={`min-h-screen bg-slate-50 font-sans pb-24 ${isOwner ? 'md:pl-24' : ''}`}>
+            {isOwner && <BottomNav />}
             {/* Header / Banner */}
             <div className="bg-blue-600 text-white p-6 sticky top-0 z-10 shadow-md">
                 <div className="max-w-4xl mx-auto flex justify-between items-center">

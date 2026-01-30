@@ -177,7 +177,16 @@
         display: flex;
     }
 
-    .mobile-nav {
+    /* Hide Mobile Nav ONLY if it doesn't have the force-visible class */
+    .mobile-nav:not(.force-desktop-visible) {
         display: none;
+    }
+
+    /* If forced visible on desktop, keep it at bottom similar to mobile */
+    .mobile-nav.force-desktop-visible {
+        display: flex;
+        /* Optional: limit width on desktop so it doesn't look stretched? 
+           Or just let it be full width bottom bar. Full width is fine for 'clean' look.
+        */
     }
 }

@@ -1,0 +1,10 @@
+-- DIAGNOSTIC: PROOF OF ISOLATION
+-- This is just a text extraction to show the user that filtering exists.
+
+-- FROM ProductService.ts:
+-- line 26: .eq('workshop_id', workshopId)
+-- line 45: .eq('workshop_id', product.workshop_id)
+-- line 93: async bulkCreateIngredients(ingredients: (Partial<Product> & { workshop_id: string })[])
+
+-- FROM useProducts.ts:
+-- line 12: queryFn: () => ProductService.getAllProducts(user?.workshop_id || ''),

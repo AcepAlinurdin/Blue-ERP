@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { Loader2, Clock, ChefHat, Lock, AlertTriangle, CheckCircle } from 'lucide-react';
 import { useKitchenOrders, useKitchenMutations } from '@/hooks/useKitchenOrders';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/store/authContext';
+import BottomNav from '@/components/BottomNav';
 
 // --- Custom Hook for Public Balance Check ---
 function usePublicBeancounter(workshopId: string | undefined) {
@@ -131,8 +133,12 @@ export default function Kitchen() {
         );
     }
 
+    const { user } = useAuth();
+    const isOwner = user?.role === 'owner';
+
     return (
-        <div className="p-4 md:p-6 bg-slate-100 min-h-screen font-sans">
+        <div className={`p-4 md:p-6 bg-slate-100 min-h-screen font-sans ${isOwner ? 'md:pl-28' : ''}`}>
+            {isOwner && <BottomNav />}
             <div className="flex justify-between items-center mb-6 sticky top-0 bg-slate-100 py-2 z-10">
                 <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
                     <ChefHat className="text-orange-500" /> Kitchen Display
