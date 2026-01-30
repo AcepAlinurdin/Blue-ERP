@@ -14,9 +14,25 @@ interface CartSidebarProps {
     total: number;
     onCheckout: () => void;
     isOpen: boolean; // Untuk mobile toggle
+    // New Props for Order Details
+    customerName?: string;
+    setCustomerName?: (name: string) => void;
+    tableNumber?: string;
+    setTableNumber?: (num: string) => void;
 }
 
-export default function CartSidebar({ items, updateQuantity, updateNote, total, onCheckout, isOpen }: CartSidebarProps) {
+export default function CartSidebar({
+    items,
+    updateQuantity,
+    updateNote,
+    total,
+    onCheckout,
+    isOpen,
+    customerName,
+    setCustomerName,
+    tableNumber,
+    setTableNumber
+}: CartSidebarProps) {
     return (
         <div className={cn(
             "fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-white shadow-2xl transition-transform duration-300 md:relative md:w-96 md:translate-x-0 md:shadow-none md:border-l",
@@ -81,13 +97,36 @@ export default function CartSidebar({ items, updateQuantity, updateNote, total, 
 
             {/* Footer */}
             <div className="border-t bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                {/* Inputs for Customer Name and Table Number */}
+                {(setCustomerName && setTableNumber) && (
+                    <div className="mb-4 space-y-3 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                        <div>
+                            <Input
+                                placeholder="Nama Pelanggan"
+                                value={customerName}
+                                onChange={(e) => setCustomerName(e.target.value)}
+                                className="bg-white"
+                            />
+                        </div>
+                        <div>
+                            <Input
+                                placeholder="Nomor Meja"
+                                type="number"
+                                value={tableNumber}
+                                onChange={(e) => setTableNumber(e.target.value)}
+                                className="bg-white"
+                            />
+                        </div>
+                    </div>
+                )}
+
                 <div className="mb-4 flex items-center justify-between">
                     <span className="font-medium text-slate-500">Total Tagihan</span>
                     <span className="text-xl font-bold text-slate-800">{formatRupiah(total)}</span>
                 </div>
                 <Button
                     className="h-12 w-full rounded-xl bg-blue-600 text-base font-bold shadow-lg shadow-blue-100 hover:bg-blue-700"
-                    disabled={items.length === 0}
+                    disabled={items.length === 0 || ((setCustomerName && setTableNumber) ? (!customerName || !tableNumber) : false)}
                     onClick={onCheckout}
                 >
                     Proses Pembayaran

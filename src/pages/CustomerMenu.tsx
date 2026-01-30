@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ShoppingCart, Utensils, X, Plus, Minus, Loader2 } from 'lucide-react';
+import { ShoppingCart, Utensils, X, Plus, Minus, Loader2, Banknote } from 'lucide-react';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductService } from '@/services/ProductService';
 import { TransactionService } from '@/services/TransactionService';
@@ -31,7 +31,8 @@ export default function CustomerMenu() {
     const [customerName, setCustomerName] = useState('');
     const [tableNumber, setTableNumber] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [completedOrder, setCompletedOrder] = useState<{ id: string } | null>(null);
+    const [completedOrder, setCompletedOrder] = useState<any>(null);
+    const [occupiedTables, setOccupiedTables] = useState<string[]>([]);
 
     // Filter categories state
     const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -40,6 +41,7 @@ export default function CustomerMenu() {
     useEffect(() => {
         if (workshopId) {
             fetchProducts(workshopId);
+            fetchOccupiedTables(workshopId);
         }
     }, [workshopId]); // Depend on workshopId
 
@@ -57,6 +59,15 @@ export default function CustomerMenu() {
         }
     };
 
+    const fetchOccupiedTables = async (wId: string) => {
+        try {
+            const tables = await TransactionService.getOccupiedTables(wId);
+            setOccupiedTables(tables);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
     const addToCart = (product: any) => {
         setCart(prev => {
             const existing = prev.find(item => item.id === product.id);
@@ -65,7 +76,6 @@ export default function CustomerMenu() {
             }
             return [...prev, { id: product.id, name: product.name, price: product.price, quantity: 1, image_url: product.image_url }];
         });
-        setIsCartOpen(true);
         showToast("Menu ditambahkan!", "success"); // Feedback
     };
 
@@ -89,10 +99,14 @@ export default function CustomerMenu() {
 
     const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-    const handleSubmitOrder = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmitOrder = async (payType: 'cash' | 'cashless') => {
         if (!customerName.trim() || !tableNumber.trim() || cart.length === 0) {
             showToast("Mohon lengkapi data pesanan.", "error");
+            return;
+        }
+
+        if (occupiedTables.includes(tableNumber)) {
+            showToast(`Meja ${tableNumber} sedang terisi. Harap pilih meja lain.`, "error");
             return;
         }
 
@@ -118,12 +132,18 @@ export default function CustomerMenu() {
             }));
 
             // PASS OWNER ID HERE
-            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber, workshopId);
+            const transaction = await TransactionService.createCustomerOrder(serviceCart, customerName, tableNumber, workshopId, payType);
 
-            setCompletedOrder({ id: transaction.id });
+            // Moota / Bank Transfer Flow
+            // If cashless, we just show the instruction in the completed view
+            // No need for Snap Popup
+
+            showToast("Pesanan dibuat!", "success");
+            setCompletedOrder(transaction);
             setCart([]);
             setCustomerName('');
             setTableNumber('');
+
         } catch (error: any) {
             showToast('Gagal membuat pesanan: ' + error.message, 'error');
         } finally {
@@ -139,21 +159,67 @@ export default function CustomerMenu() {
         : products.filter(p => p.category?.toLowerCase() === activeCategory);
 
     if (completedOrder) {
+        const isTransfer = completedOrder.payment_method === 'transfer' || completedOrder.payment_method === 'qris';
+        const finalAmount = (completedOrder.total_amount || 0) + (completedOrder.unique_code || 0);
+
         return (
             <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
                 <div className="bg-white max-w-md w-full p-8 rounded-2xl shadow-xl text-center">
-                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Utensils className="w-10 h-10 text-green-600" />
+                    <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${isTransfer ? 'bg-blue-100' : 'bg-green-100'}`}>
+                        {isTransfer ? <Banknote className="w-10 h-10 text-blue-600" /> : <Utensils className="w-10 h-10 text-green-600" />}
                     </div>
-                    <h2 className="text-2xl font-bold text-slate-800 mb-2">Pesanan Diterima!</h2>
-                    <p className="text-slate-500 mb-6">nomor pesanan Anda: <span className="font-mono font-bold text-slate-800">#{completedOrder.id.slice(0, 8)}</span></p>
-                    <p className="text-sm text-slate-400 mb-8">Silahkan menuju kasir untuk melakukan pembayaran. Makanan Anda sedang disiapkan.</p>
-                    <button
-                        onClick={() => setCompletedOrder(null)}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-colors"
-                    >
-                        Pesan Lagi
-                    </button>
+
+                    <h2 className="text-2xl font-bold text-slate-800 mb-2">
+                        {isTransfer ? 'Menunggu Pembayaran' : 'Pesanan Diterima!'}
+                    </h2>
+
+                    <p className="text-slate-500 mb-6">Nomor Pesanan: <span className="font-mono font-bold text-slate-800">#{completedOrder.id.slice(0, 8)}</span></p>
+
+                    {isTransfer ? (
+                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-left">
+                            <p className="text-xs text-blue-600 mb-2 font-bold uppercase tracking-wider">Silahkan Transfer Ke:</p>
+                            <div className="mb-4">
+                                <p className="text-sm text-slate-500">BlueERP (Moota Sandbox)</p>
+                                <p className="text-xl font-mono font-bold text-slate-800">1234567890</p>
+                            </div>
+
+                            <hr className="border-blue-200 my-3" />
+
+                            <div className="text-center">
+                                <p className="text-xs text-slate-500 mb-1">Total Transfer (Wajib Tepat)</p>
+                                <div className="text-3xl font-bold text-blue-700 font-mono">
+                                    {formatRupiah(finalAmount)}
+                                </div>
+                                <p className="text-[10px] text-red-500 mt-1 font-bold animate-pulse">
+                                    *Mohon transfer beserta {completedOrder.unique_code} digit acak terakhir
+                                </p>
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="text-sm text-slate-400 mb-8">Silahkan menuju kasir untuk melakukan pembayaran. Makanan Anda sedang disiapkan.</p>
+                    )}
+
+                    <div className="space-y-3">
+                        {isTransfer && (
+                            <button
+                                onClick={() => {
+                                    showToast("Mengecek pembayaran...", "info");
+                                    // Simulation: In real Moota, this waits for webhook.
+                                    // Here we just acknowledge.
+                                    setCompletedOrder(null);
+                                }}
+                                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-colors"
+                            >
+                                Saya Sudah Transfer
+                            </button>
+                        )}
+                        <button
+                            onClick={() => setCompletedOrder(null)}
+                            className={`w-full font-bold py-3 rounded-xl transition-colors ${isTransfer ? 'text-slate-400 hover:bg-slate-50' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}
+                        >
+                            {isTransfer ? 'Tutup / Pesan Lagi' : 'Pesan Lagi'}
+                        </button>
+                    </div>
                 </div>
             </div>
         );
@@ -307,13 +373,25 @@ export default function CustomerMenu() {
                                     </div>
                                 </div>
 
-                                <button
-                                    onClick={handleSubmitOrder}
-                                    disabled={isSubmitting || !customerName.trim() || !tableNumber.trim()}
-                                    className="w-full h-12 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-bold rounded-xl shadow-lg shadow-blue-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-                                >
-                                    {isSubmitting ? <Loader2 className="animate-spin" /> : 'Kirim Pesanan Ke Dapur'}
-                                </button>
+                                <div className="grid grid-cols-2 gap-3 pt-2">
+                                    <button
+                                        onClick={() => handleSubmitOrder('cash')}
+                                        disabled={isSubmitting || !customerName.trim() || !tableNumber.trim()}
+                                        className="h-12 bg-white border-2 border-slate-200 hover:border-blue-600 hover:text-blue-600 text-slate-600 font-bold rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                                    >
+                                        Bayar Tunai
+                                    </button>
+                                    <button
+                                        onClick={() => handleSubmitOrder('cashless')}
+                                        disabled={isSubmitting || !customerName.trim() || !tableNumber.trim()}
+                                        className="h-12 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white font-bold rounded-xl shadow-lg shadow-blue-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                                    >
+                                        {isSubmitting ? <Loader2 className="animate-spin" /> : 'QRIS / Non-Tunai'}
+                                    </button>
+                                </div>
+                                <p className="text-xs text-center text-slate-400 mt-2">
+                                    Tunai: Bayar di kasir. Non-Tunai: Langsung ke dapur.
+                                </p>
                             </div>
                         )}
                     </div>

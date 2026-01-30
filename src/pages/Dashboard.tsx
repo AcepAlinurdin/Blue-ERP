@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import {
     Wallet,
     PlusCircle, AlertCircle,
-    ArrowDownLeft, ArrowUpRight, History, Receipt, CalendarDays
+    ArrowDownLeft, ArrowUpRight, History, Receipt, CalendarDays,
+    Printer, Share2, TrendingUp, PackageMinus
 } from 'lucide-react';
 import { format, isSameDay } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -42,6 +43,26 @@ export default function Dashboard() {
     const historyToken = data?.historyToken || [];
     const recentSales = data?.recentSales || [];
     const weeklySales = data?.weeklySales || [];
+    const topProducts = data?.topProducts || [];
+    const lowStockItems = data?.lowStockItems || [];
+
+    // --- Export Handlers ---
+    const handleExportWA = () => {
+        const text = `*Laporan Harian BluePOS*\n\n` +
+            `📅 Tanggal: ${format(new Date(), 'dd MMMM yyyy', { locale: id })}\n` +
+            `💰 Omzet: ${formatRupiah(stats.omzet)}\n` +
+            `📈 Profit: ${formatRupiah(stats.profit)}\n` +
+            `🧾 Transaksi: ${stats.transactionCount}\n\n` +
+            `*Produk Laris:*\n` +
+            topProducts.map((p: any, i: number) => `${i + 1}. ${p.name} (${p.qty})`).join('\n') +
+            `\n\n_Dibuat otomatis oleh BluePOS_`;
+
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    };
+
+    const handlePrint = () => {
+        window.print();
+    };
 
     if (error) console.error("Dashboard Fetch Error:", error);
 
@@ -58,7 +79,15 @@ export default function Dashboard() {
                     <h1 className="text-2xl font-bold text-slate-800">Dashboard</h1>
                     <p className="text-sm text-slate-500">{format(new Date(), 'EEEE, d MMMM yyyy', { locale: id })}</p>
                 </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600 border border-blue-200">
+                <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={handlePrint} className="hidden sm:flex items-center gap-2">
+                        <Printer size={16} /> Print PDF
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={handleExportWA} className="flex items-center gap-2 text-green-600 border-green-200 hover:bg-green-50">
+                        <Share2 size={16} /> WhatsApp
+                    </Button>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600 border border-blue-200 ml-4">
                     {user?.name?.charAt(0).toUpperCase() || 'A'}
                 </div>
             </header>
@@ -306,6 +335,82 @@ export default function Dashboard() {
                         </div>
                     </div>
 
+                </div>
+
+                {/* --- 4. DATA ANALITIK TAMBAHAN (TERLARIS & STOK) --- */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* PRODUK TERLARIS */}
+                    <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <TrendingUp className="text-blue-600 h-5 w-5" />
+                                <h3 className="font-bold text-slate-700">Produk Terlaris (30 Hari)</h3>
+                            </div>
+                        </div>
+                        <div className="p-0">
+                            {topProducts.length === 0 ? (
+                                <div className="p-8 text-center text-slate-400 text-sm">Belum ada data penjualan cukup.</div>
+                            ) : (
+                                <div>
+                                    {topProducts.map((product: any, index: number) => (
+                                        <div key={index} className="flex items-center justify-between p-4 border-b last:border-0 border-slate-50 hover:bg-slate-50">
+                                            <div className="flex items-center gap-4">
+                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm
+                                                    ${index === 0 ? 'bg-yellow-100 text-yellow-700' :
+                                                        index === 1 ? 'bg-slate-100 text-slate-700' :
+                                                            index === 2 ? 'bg-orange-100 text-orange-700' : 'bg-slate-50 text-slate-500'}`}>
+                                                    #{index + 1}
+                                                </div>
+                                                <div>
+                                                    <p className="font-bold text-slate-700">{product.name}</p>
+                                                    <p className="text-xs text-slate-400">Terjual {product.qty} item</p>
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="font-bold text-slate-900">{formatRupiah(product.totalSales)}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* STOK MENIPIS */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <PackageMinus className="text-red-500 h-5 w-5" />
+                                <h3 className="font-bold text-slate-700">Stok Menipis</h3>
+                            </div>
+                        </div>
+                        <div className="p-0">
+                            {lowStockItems.length === 0 ? (
+                                <div className="p-8 text-center text-green-600 text-sm bg-green-50 m-4 rounded-lg border border-green-100">
+                                    Aman! Tidak ada stok crisis.
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-slate-50">
+                                    {lowStockItems.map((item: any) => (
+                                        <div key={item.id} className="p-3 hover:bg-red-50/10 transition">
+                                            <div className="flex justify-between items-center mb-2">
+                                                <span className="font-medium text-slate-700">{item.name}</span>
+                                                <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
+                                                    Sisa: {item.stock} {item.unit}
+                                                </span>
+                                            </div>
+                                            <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                                <div
+                                                    className="bg-red-500 h-full rounded-full"
+                                                    style={{ width: `${Math.min(100, (item.stock / (item.min_stock || 10)) * 100)}%` }}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

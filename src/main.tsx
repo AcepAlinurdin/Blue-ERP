@@ -4,7 +4,7 @@ import App from './App.tsx'
 import './index.css'
 
 // Strict Environment Check
-const requiredEnv = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_MIDTRANS_CLIENT_KEY'];
+const requiredEnv = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'];
 const missingEnv = requiredEnv.filter(key => !import.meta.env[key]);
 
 if (missingEnv.length > 0) {

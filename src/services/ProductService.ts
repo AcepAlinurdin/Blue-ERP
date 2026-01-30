@@ -18,13 +18,20 @@ export const ProductService = {
     /**
      * Fetch all active products for a specific workshop
      */
-    async getAllProducts(workshopId: string): Promise<Product[]> {
+    async getAllProducts(workshopId: string, type?: 'product' | 'ingredient'): Promise<Product[]> {
         if (!workshopId) return [];
-        const { data, error } = await supabase
+
+        let query = supabase
             .from('products')
             .select('*')
             .eq('workshop_id', workshopId)
             .order('name', { ascending: true });
+
+        if (type) {
+            query = query.eq('type', type);
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
         return data || [];

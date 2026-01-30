@@ -39,8 +39,8 @@ export function useTransactionMutations() {
     const { user } = useAuth();
 
     const createTransaction = useMutation({
-        mutationFn: (data: { cart: CartItem[], total: number, userId: string, method: 'cash' | 'midtrans' }) =>
-            TransactionService.createTransaction(data.cart, data.total, data.userId, user?.workshop_id || '', data.method),
+        mutationFn: (data: { cart: CartItem[], total: number, userId: string, method: 'cash' | 'midtrans', customerName: string, tableNumber: string }) =>
+            TransactionService.createTransaction(data.cart, data.total, data.userId, user?.workshop_id || '', data.method, data.customerName, data.tableNumber),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
         }

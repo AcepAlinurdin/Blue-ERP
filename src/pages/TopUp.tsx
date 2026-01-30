@@ -1,44 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-
 import { useAuth } from '@/store/authContext';
 import { ArrowLeft, Wallet, CreditCard, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/store/ToastContext';
 import { TransactionService } from '@/services/TransactionService';
 
-// URL Edge Function (Pastikan URL ini benar sesuai project kamu)
-const EDGE_FUNCTION_URL = "https://lwgdqaujnkyldbzxunak.supabase.co/functions/v1/midtrans-token";
-
 export default function TopUp() {
     const navigate = useNavigate();
-    const { refreshBalance, user } = useAuth(); // Destructure user here
+    const { user } = useAuth();
     const { showToast } = useToast();
     const [amount, setAmount] = useState<string>('');
     const [loading, setLoading] = useState(false);
+    const [transferInfo, setTransferInfo] = useState<any>(null);
 
     // 1. Load Script Midtrans Snap saat halaman dibuka
-    useEffect(() => {
-        const snapScript = "https://app.sandbox.midtrans.com/snap/snap.js";
-        // Client Key wajib ada di .env (VITE_MIDTRANS_CLIENT_KEY)
-        const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || "";
 
-        const script = document.createElement('script');
-        script.src = snapScript;
-        script.setAttribute('data-client-key', clientKey);
-        script.async = true;
-        document.body.appendChild(script);
-
-        return () => {
-            if (document.body.contains(script)) {
-                document.body.removeChild(script);
-            }
-        };
-    }, []);
 
     const handleTopUp = async () => {
-        // Konversi string ke angka
-        const nominal = parseInt(amount.replace(/\./g, '')); // Hapus titik jika ada
+        const nominal = parseInt(amount.replace(/\./g, ''));
 
         if (!nominal || nominal < 10000) {
             showToast("Minimal Top Up Rp 10.000", "error");
@@ -48,80 +27,23 @@ export default function TopUp() {
         setLoading(true);
 
         try {
-            // A. Buat Transaksi di Database Supabase (Status: Pending) via Service
             if (!user?.id || !user?.workshop_id) throw new Error("User/Toko tidak ditemukan");
+
+            // Create Top Up Transaction
             const trx = await TransactionService.createTopUp(nominal, user.id, user.workshop_id);
 
-            // B. Generate Order ID yang PENDEK (Solusi Error 'Too Long')
-            // Format: TOPUP-8CharUUID-Timestamp (Total ~26 karakter)
-            const shortUuid = trx.id.substring(0, 8);
-            const timestamp = Math.floor(Date.now() / 1000);
-            const orderId = `TOPUP-${shortUuid}-${timestamp}`;
-
-
-
-            // C. Minta Token ke Edge Function
-            const response = await fetch(EDGE_FUNCTION_URL, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`
-                },
-                body: JSON.stringify({
-                    order_id: orderId,
-                    gross_amount: nominal,
-                    customer_name: "Owner System",
-                    customer_email: "owner@bluepos.com"
-                })
+            // Show Transfer Instructions
+            const finalAmount = trx.amount + (trx.unique_code || 0);
+            setTransferInfo({
+                ...trx,
+                finalAmount
             });
 
-            const data = await response.json();
-
-            // Cek Error dari Function/Midtrans
-            if (!response.ok) {
-                throw new Error(data.error || "Gagal menghubungi server pembayaran");
-            }
-
-            if (!data.token) {
-                throw new Error("Token pembayaran tidak diterima dari Midtrans");
-            }
-
-            // D. Munculkan Popup Midtrans (Snap)
-            // @ts-ignore
-            window.snap.pay(data.token, {
-                onSuccess: async function (result: any) {
-                    // Update status jadi PAID di database via Service
-                    await TransactionService.completeTopUp(trx.id, result.payment_type);
-
-                    // Refresh balance immediately
-                    await refreshBalance();
-
-                    showToast("✅ Top Up Berhasil! Saldo Token telah bertambah.", "success");
-                    // Redirect explicit to user's dashboard
-                    if (user?.workshop_id) {
-                        navigate(`/dashboard/${user.workshop_id}`);
-                    } else {
-                        navigate('/dashboard');
-                    }
-                },
-                onPending: function () {
-                    showToast("⏳ Menunggu pembayaran...", "info");
-                    setLoading(false);
-                },
-                onError: function (result: any) {
-                    console.error("Midtrans Error:", result);
-                    showToast("❌ Pembayaran gagal!", "error");
-                    setLoading(false);
-                },
-                onClose: function () {
-                    showToast("⚠️ Pembayaran dibatalkan", "warning");
-                    setLoading(false);
-                }
-            });
-
+            showToast("Silahkan lakukan transfer.", "success");
         } catch (error: any) {
             console.error("TopUp Error:", error);
             showToast("Terjadi kesalahan: " + error.message, "error");
+        } finally {
             setLoading(false);
         }
     };
@@ -212,6 +134,51 @@ export default function TopUp() {
                     <span>Minimal Top Up Rp 10.000</span>
                 </div>
             </div>
+
+            {/* Transfer Info Modal */}
+            {transferInfo && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 text-center animate-in zoom-in-95 duration-200">
+                        <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <span className="text-2xl">🏦</span>
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-800 mb-2">Instruksi Top Up</h3>
+                        <p className="text-slate-500 text-sm mb-6">Silahkan transfer ke rekening berikut:</p>
+
+                        <div className="bg-slate-50 border rounded-lg p-4 mb-6">
+                            <p className="font-bold text-slate-700">BlueERP (Sandbox)</p>
+                            <p className="font-mono text-xl font-bold mb-2">1234567890</p>
+                            <hr className="my-2" />
+                            <p className="text-xs text-slate-400">Total Transfer (Wajib Tepat)</p>
+                            <p className="text-2xl font-bold text-blue-600 font-mono">
+                                {formatRupiah(transferInfo.finalAmount)}
+                            </p>
+                            <p className="text-[10px] text-red-500 mt-1 font-bold">
+                                *Termasuk kode unik {transferInfo.unique_code}
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <button
+                                onClick={() => {
+                                    showToast("Mengecek pembayaran...", "info");
+                                    setTransferInfo(null);
+                                    navigate('/dashboard');
+                                }}
+                                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg"
+                            >
+                                Saya Sudah Transfer
+                            </button>
+                            <button
+                                onClick={() => setTransferInfo(null)}
+                                className="w-full text-slate-400 hover:text-slate-600 font-medium py-2 text-sm"
+                            >
+                                Batal
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

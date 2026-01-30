@@ -40,12 +40,12 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
                     <div className="border-b border-dashed border-black mb-2"></div>
 
                     <div className="space-y-2 mb-2">
-                        {data.items.map((item: any, idx: number) => (
-                            <div key={idx}>
-                                <div className="font-bold">{item.name}</div>
+                        {(data.items || data.transaction_items || []).map((item: any, idx: number) => (
+                            <div key={idx} className="text-xs">
+                                <div className="font-bold">{item.name || item.products?.name || 'Unknown Product'}</div>
                                 <div className="flex justify-between">
-                                    <span>{item.quantity} x {item.price.toLocaleString()}</span>
-                                    <span>{(item.quantity * item.price).toLocaleString()}</span>
+                                    <span>{item.quantity || item.qty} x {formatRupiah(item.price || item.price_at_sale)}</span>
+                                    <span>{formatRupiah((item.quantity || item.qty) * (item.price || item.price_at_sale))}</span>
                                 </div>
                             </div>
                         ))}
@@ -56,15 +56,15 @@ export default function ReceiptModal({ isOpen, onClose, data }: ReceiptModalProp
                     <div className="space-y-1 mb-4">
                         <div className="flex justify-between font-bold text-sm">
                             <span>TOTAL</span>
-                            <span>{formatRupiah(data.total)}</span>
+                            <span>{formatRupiah(data.total || data.total_amount)}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span>Bayar ({data.paymentMethod.toUpperCase()})</span>
-                            <span>{data.cashGiven ? formatRupiah(data.cashGiven) : formatRupiah(data.total)}</span>
+                            <span>Bayar ({data.paymentMethod?.toUpperCase() || data.payment_method?.toUpperCase() || 'CASH'})</span>
+                            <span>{formatRupiah(data.cashGiven || data.total || data.total_amount)}</span>
                         </div>
                         <div className="flex justify-between">
                             <span>Kembali</span>
-                            <span>{data.cashGiven ? formatRupiah(data.cashGiven - data.total) : '0'}</span>
+                            <span>{data.cashGiven ? formatRupiah(data.cashGiven - (data.total || data.total_amount)) : formatRupiah(0)}</span>
                         </div>
                     </div>
 
