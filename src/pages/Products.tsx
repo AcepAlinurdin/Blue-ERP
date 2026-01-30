@@ -563,12 +563,11 @@ export default function Products() {
                                                         </select>
                                                     </div>
                                                     <div className="col-span-3 relative">
-                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
                                                         <Input
                                                             type="number"
                                                             value={r.cost}
                                                             onChange={e => updateBulkRow(i, 'cost', e.target.value)}
-                                                            className="h-9 text-sm pl-6"
+                                                            className="h-9 text-sm"
                                                         />
                                                     </div>
                                                     <div className="col-span-1 flex justify-center">
@@ -618,8 +617,7 @@ export default function Products() {
                                                 <div className="space-y-2 col-span-2">
                                                     <Label>Harga Beli (Per Satuan)</Label>
                                                     <div className="relative">
-                                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">Rp</span>
-                                                        <Input type="number" className="pl-8" value={formData.cost} onChange={e => setFormData({ ...formData, cost: Number(e.target.value) })} />
+                                                        <Input type="number" value={formData.cost} onChange={e => setFormData({ ...formData, cost: Number(e.target.value) })} />
                                                     </div>
                                                 </div>
                                             </div>
