@@ -9,7 +9,7 @@ if (!API_KEY) {
 
 export const genAI = new GoogleGenerativeAI(API_KEY || "INSERT_API_KEY");
 
-// Use a known stable model if "flash" specific string fails, but "gemini-1.5-flash" is standard now.
+// Use 'gemini-1.5-flash-latest' for stability and latest features
 export const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
 export async function analyzeProductImage(file: File) {
@@ -53,18 +53,32 @@ export async function analyzeProductImage(file: File) {
 }
 
 export async function chatWithBusinessData(query: string, contextData: any) {
-    // Context data would be sales summary, top products, etc. passed as string
-    const prompt = `You are a helpful business assistant for a small Indonesian business (UMKM) called BluePOS.
-  Answer the user's question based on this data context:
-  ${JSON.stringify(contextData)}
-  
-  User Question: ${query}
-  
-  Answer in Bahasa Indonesia, helpful and concise.`;
+    const prompt = `
+Anda adalah "Asisten Pintar BluePOS", asisten bisnis pakar untuk Toko/Bengkel ini. 
+Anda memiliki akses ke DATA NYATA berikut dari database:
+
+DATA KONTEKS:
+${JSON.stringify(contextData, null, 2)}
+
+TUGAS ANDA:
+1. Jawab pertanyaan User HANYA berdasarkan DATA KONTEKS di atas.
+2. Jika ditanya soal "Omzet Hari Ini", lihat di bagian 'performa_hari_ini'.
+3. Jika ditanya soal "Stok", lihat di bagian 'analisa_tambahan.stok_kurang_dari_10'.
+4. Jika ditanya soal "Produk Terlaris", lihat di bagian 'analisa_tambahan.produk_terlaris_hari_ini'.
+5. Gunakan Bahasa Indonesia yang ramah, profesional, dan memberikan motivasi bisnis.
+6. Jika data angka (seperti omzet) tertulis "Rp 0" atau data stok kosong, sampaikan dengan jujur bahwa hari ini belum ada aktivitas tercatat di database. JANGAN mengarang data.
+7. Selalu sertakan ringkasan singkat di akhir jawaban Anda.
+
+PERTANYAAN USER: "${query}"
+
+Jawaban Anda:`;
+
+    console.log("AI Prompt Context:", contextData);
 
     const result = await model.generateContent(prompt);
     return result.response.text();
 }
+
 
 export async function extractReceiptData(file: File) {
     try {
@@ -84,7 +98,7 @@ export async function extractReceiptData(file: File) {
     
     Return JSON format.`;
 
-        // Use the flash model for speed and cost effectiveness
+        // Use the flash model
         const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
         const resultAI = await model.generateContent([
@@ -105,6 +119,7 @@ export async function extractReceiptData(file: File) {
         throw error;
     }
 }
+
 
 export async function analyzeStockTrend(transactions: any[], inventoryLogs: any[]) {
     try {

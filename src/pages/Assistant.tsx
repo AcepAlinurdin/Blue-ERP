@@ -30,85 +30,117 @@ export default function Assistant() {
     }, [messages]);
 
     // --- FUNGSI BARU: Ambil Data Real dari Supabase ---
-    const getRealBusinessData = async (ownerId: string) => { // Updated to accept ownerId
-        const today = new Date();
-        const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
-        const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
+    const getRealBusinessData = async (workshopId: string) => {
+        const now = new Date();
+        const startOfLocalDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const todayISO = startOfLocalDay.toISOString(); // Jam 00:00:00 Hari Ini (Waktu Lokal -> UTC)
+        const thirtyDaysAgo = new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000)).toISOString();
 
-        if (!ownerId) return { status: "Error: Owner ID missing" };
+        if (!workshopId) {
+            console.error("DEBUG AI: Workshop ID is missing! Login required.");
+            return { error: "ID Bengkel tidak terbaca. Harap Logout dan Login kembali untuk menyegarkan sesi." };
+        }
 
         try {
-            // 1. Ambil Penjualan Hari Ini (Omzet & Jumlah Transaksi)
-            const { data: transactions } = await supabase
+            console.log("DEBUG AI: Fetching business data for workshop:", workshopId);
+
+            // 1. Ambil Penjualan (Order POS) Hari Ini
+            const { data: transactions, error: txError } = await supabase
+                .from('transactions')
+                .select('id, total_amount, status, created_at')
+                .eq('workshop_id', workshopId)
+                .gte('created_at', todayISO);
+
+            if (txError) throw txError;
+
+            const salesPaid = transactions?.filter(t => t.status === 'paid').reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
+            const salesTotal = transactions?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
+            const countOrder = transactions?.length || 0;
+
+            // 2. Ambil Top Up Saldo Hari Ini
+            const { data: topups, error: tuError } = await supabase
+                .from('topup_transactions')
+                .select('amount, status, created_at')
+                .eq('workshop_id', workshopId)
+                .gte('created_at', todayISO);
+
+            if (tuError) throw tuError;
+            const topupPaidTotal = topups?.filter(t => t.status === 'paid').reduce((acc, curr) => acc + (curr.amount || 0), 0) || 0;
+
+            // 3. Produk Terlaris (Top 5)
+            let topProducts: string[] = [];
+            if (transactions && transactions.length > 0) {
+                const txIds = transactions.map(t => t.id);
+                const { data: items } = await supabase
+                    .from('transaction_items')
+                    .select('qty, products (name)')
+                    .in('transaction_id', txIds);
+
+                if (items) {
+                    const counts: any = {};
+                    items.forEach((it: any) => {
+                        const name = it.products?.name || "Unknown";
+                        counts[name] = (counts[name] || 0) + (it.qty || 0);
+                    });
+                    topProducts = Object.entries(counts)
+                        .sort((a: any, b: any) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([name, qty]) => `${name} (${qty} terjual)`);
+                }
+            }
+
+            // 4. Omzet Sebulan (Hanya Paid)
+            const { data: history } = await supabase
                 .from('transactions')
                 .select('total_amount')
-                .eq('owner_id', ownerId) // Strict Filter
+                .eq('workshop_id', workshopId)
                 .eq('status', 'paid')
-                .gte('date', startOfDay)
-                .lte('date', endOfDay);
+                .gte('created_at', thirtyDaysAgo);
 
-            const omzetToday = transactions?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
-            const txCount = transactions?.length || 0;
+            const monthlyOmzet = history?.reduce((acc, curr) => acc + (curr.total_amount || 0), 0) || 0;
 
-            // 2. Ambil Stok Menipis (Misal di bawah 5)
-            const { data: lowStockData } = await supabase
+            // 5. Stok Kritis
+            const { data: products } = await supabase
                 .from('products')
                 .select('name, stock')
-                .eq('owner_id', ownerId) // Strict Filter
-                .lt('stock', 5)
-                .limit(10); // Ambil maksimal 10 barang biar prompt tidak kepenuhan
+                .eq('workshop_id', workshopId)
+                .lt('stock', 10);
 
-            const lowStockItems = lowStockData?.map(p => `${p.name} (Sisa: ${p.stock})`) || [];
-
-            // 3. Cari Produk Terlaris Hari Ini
-            // Kita join transaction_items dengan transactions untuk filter tanggal
-            const { data: soldItems } = await supabase
-                .from('transaction_items')
-                .select(`
-                    qty,
-                    products!inner (name, owner_id),
-                    transactions!inner (date, status, owner_id)
-                `)
-                .eq('transactions.owner_id', ownerId) // Strict Filter
-                .eq('transactions.status', 'paid')
-                .gte('transactions.date', startOfDay)
-                .lte('transactions.date', endOfDay);
-
-            // Hitung manual ranking produk (Client side aggregation)
-            const productSales: Record<string, number> = {};
-            soldItems?.forEach((item: any) => {
-                const name = item.products?.name || 'Produk Terhapus';
-                productSales[name] = (productSales[name] || 0) + item.qty;
-            });
-
-            // Sort dari yang terbesar
-            const sortedProducts = Object.entries(productSales).sort(([, a], [, b]) => b - a);
-            const topProduct = sortedProducts.length > 0
-                ? `${sortedProducts[0][0]} (${sortedProducts[0][1]} terjual)`
-                : "Belum ada penjualan";
-
-            // Return data siap pakai untuk AI
-            return {
-                tanggal_laporan: new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
-                omzet_hari_ini: `Rp ${omzetToday.toLocaleString('id-ID')}`,
-                jumlah_transaksi: txCount,
-                produk_paling_laris_hari_ini: topProduct,
-                stok_menipis: lowStockItems.length > 0 ? lowStockItems : ["Aman, semua stok > 5"],
-                catatan_sistem: "Data diambil real-time dari database khusus untuk akun Anda."
+            const results = {
+                laporan_bisnis: {
+                    tanggal: now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+                    workshop_id: workshopId
+                },
+                performa_hari_ini: {
+                    omzet_lunas: `Rp ${salesPaid.toLocaleString('id-ID')}`,
+                    omzet_kotor_termasuk_belum_bayar: `Rp ${salesTotal.toLocaleString('id-ID')}`,
+                    total_pemasukan_topup_lunas: `Rp ${topupPaidTotal.toLocaleString('id-ID')}`,
+                    jumlah_pesanan: countOrder
+                },
+                performa_30_hari_terakhir: {
+                    total_omzet_lunas: `Rp ${monthlyOmzet.toLocaleString('id-ID')}`,
+                    rata_rata_harian: `Rp ${Math.round(monthlyOmzet / 30).toLocaleString('id-ID')}`
+                },
+                analisa_tambahan: {
+                    produk_terlaris_hari_ini: topProducts.length > 0 ? topProducts : ["Belum ada data penjualan produk hari ini"],
+                    stok_kurang_dari_10: products?.length ? products.map(p => `${p.name} (Sisa: ${p.stock})`) : ["Semua stok aman"]
+                },
+                catatan_sistem: "Gunakan data ini untuk memberikan laporan kepada pemilik toko. Jika data 0, sampaikan dengan motivasi agar penjualan lebih ditingkatkan."
             };
+
+            console.log("DEBUG AI: Context successfully prepared:", results);
+            return results;
 
         } catch (error) {
-            console.error("Gagal mengambil data database:", error);
-            // Fallback jika database error, supaya AI tidak crash
-            return {
-                status: "Error mengambil data database",
-                error_detail: error
-            };
+            console.error("DEBUG AI: Database error:", error);
+            return { error: "Gagal mengambil data dari database." };
         }
     };
 
     const handleSend = async () => {
         if (!input.trim()) return;
+
+        console.log("DEBUG AI: Handling send for user workshop:", user?.workshop_id);
 
         const userMessage: Message = {
             id: Date.now().toString(),
@@ -122,13 +154,8 @@ export default function Assistant() {
         setIsLoading(true);
 
         try {
-            // 1. Ambil data REAL dulu dari database
-            const realContextData = await getRealBusinessData(user?.id || ''); // Pass user ID
-
-
-
-            // 2. Kirim ke AI (Gemini)
-            const response = await chatWithBusinessData(input, realContextData);
+            const contextData = await getRealBusinessData(user?.workshop_id || '');
+            const response = await chatWithBusinessData(input, contextData);
 
             const aiMessage: Message = {
                 id: (Date.now() + 1).toString(),
