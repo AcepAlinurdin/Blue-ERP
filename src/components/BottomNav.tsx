@@ -22,7 +22,7 @@ export default function BottomNav() {
         { to: `/products/${workshopId}`, icon: Package, label: 'Produk', roles: ['owner', 'cashier'] },
         { to: `/staff/${workshopId}`, icon: Users, label: 'Pegawai', roles: ['owner'] },
         { to: `/assistant/${workshopId}`, icon: Bot, label: 'Asisten', roles: ['owner'] },
-        { to: `/settings/${workshopId}`, icon: Settings, label: 'Akun', roles: ['owner'] },
+        { to: `/settings/${workshopId}`, icon: Settings, label: 'Profile', roles: ['owner'] },
     ];
 
     // Filter items based on user role
