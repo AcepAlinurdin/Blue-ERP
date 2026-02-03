@@ -22,6 +22,7 @@ const CustomerMenu = lazy(() => import('@/pages/CustomerMenu'));
 const TopUp = lazy(() => import('@/pages/TopUp'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const StaffList = lazy(() => import('@/pages/StaffList')); // Staff Management
+const CustomerList = lazy(() => import('@/pages/CustomerList')); // Customer Management
 
 // Loading Fallback Component
 const PageLoader = () => (
@@ -148,6 +149,7 @@ const AppRoutes = () => {
                 <Route path="/assistant/:workshopId" element={<Assistant />} />
                 <Route path="/staff/:workshopId" element={<StaffList />} />
                 <Route path="/settings/:workshopId" element={<Settings />} />
+                <Route path="/customers/:workshopId" element={<CustomerList />} />
 
               </Route>
             </Route>

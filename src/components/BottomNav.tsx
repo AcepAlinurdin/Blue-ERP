@@ -1,4 +1,4 @@
-import { NavLink, useParams } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { LayoutDashboard, Store, Package, Bot, Settings, Users, ChefHat, Utensils } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/store/authContext';
@@ -21,6 +21,7 @@ export default function BottomNav() {
 
         { to: `/products/${workshopId}`, icon: Package, label: 'Produk', roles: ['owner', 'cashier'] },
         { to: `/staff/${workshopId}`, icon: Users, label: 'Pegawai', roles: ['owner'] },
+        { to: `/customers/${workshopId}`, icon: Users, label: 'Pelanggan', roles: ['owner', 'cashier'] },
         { to: `/assistant/${workshopId}`, icon: Bot, label: 'Asisten', roles: ['owner'] },
         { to: `/settings/${workshopId}`, icon: Settings, label: 'Profile', roles: ['owner'] },
     ];
