@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, [user, showToast]);
 
-    // Update initAuth untuk cek kadaluarsa sesi saat reload
+    // Update initAuth untuk cek kadaluarsa sesi & FETCH FRESH DATA saat reload
     useEffect(() => {
         const initAuth = async () => {
             const storedUser = localStorage.getItem('bluepos_user');
@@ -119,29 +119,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
 
             if (parsedUser) {
-                if (lastActivity && (Date.now() - parseInt(lastActivity) > IDLE_TIMEOUT)) {
+                const now = Date.now();
+                const isSessionValid = lastActivity && (now - parseInt(lastActivity) < IDLE_TIMEOUT);
 
-                    localStorage.removeItem('bluepos_user');
-                    localStorage.removeItem('bluepos_last_activity');
-                    setUser(null);
+                if (!isSessionValid) {
+                    // Session Expired
+                    logout();
                 } else {
-                    setUser(parsedUser);
-                    localStorage.setItem('bluepos_last_activity', Date.now().toString());
-                    // WARN: checkSystemBalance relies on 'user' state which might not be set yet in this closure if we call it directly? 
-                    // Better to just set user, and let the effect below trigger, OR pass workshop_id manually if refactored.
-                    // For now, let's defer balance check to when 'user' state updates or force logic here.
-                    // Actually, let's replicate logic here using parsedUser.
-                    if (parsedUser.workshop_id) {
-                        // Manual fetch
-                        const { data } = await supabase.from('workshops').select('balance').eq('id', parsedUser.workshop_id).maybeSingle();
-                        if (data) {
-                            setBalance(data.balance);
-                            setIsLocked(data.balance < 40000);
+                    // Session Valid -> FETCH FRESH DATA FROM DB (Critical for Branch Switching)
+                    try {
+                        const { data: freshUser, error } = await supabase
+                            .from('users')
+                            .select('*')
+                            .eq('id', parsedUser.id)
+                            .maybeSingle();
+
+                        if (freshUser && !error) {
+                            const updatedUser: User = {
+                                id: freshUser.id,
+                                name: freshUser.name,
+                                phone: freshUser.phone,
+                                role: freshUser.role as UserRole,
+                                workshop_id: freshUser.workshop_id // Get latest workshop_id
+                            };
+
+                            setUser(updatedUser);
+                            // Update localStorage with fresh data
+                            localStorage.setItem('bluepos_user', JSON.stringify(updatedUser));
+                            localStorage.setItem('bluepos_last_activity', now.toString());
+
+                            // Fetch Balance
+                            if (updatedUser.workshop_id) {
+                                const { data: wsData } = await supabase
+                                    .from('workshops')
+                                    .select('balance')
+                                    .eq('id', updatedUser.workshop_id)
+                                    .maybeSingle();
+                                if (wsData) {
+                                    setBalance(wsData.balance);
+                                    setIsLocked(wsData.balance < 40000);
+                                }
+                            }
+                        } else {
+                            // User not found in DB (deleted?), logout
+                            logout();
                         }
+                    } catch (err) {
+                        console.error("Failed to refresh session:", err);
+                        // Fallback to local storage if offline, but warn
+                        setUser(parsedUser);
                     }
                 }
             }
-
             setIsLoading(false);
         };
 

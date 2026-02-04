@@ -16,6 +16,7 @@ export default function Register() {
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
+        address: '', // Add address field
         pin: '',
         confirmPin: ''
     });
@@ -38,7 +39,7 @@ export default function Register() {
         setIsLoading(true);
 
         try {
-            const result = await AuthService.register(formData.name, formData.phone, formData.pin);
+            const result = await AuthService.register(formData.name, formData.phone, formData.pin, formData.address);
 
             if (!result.success) {
                 throw new Error(result.error);
@@ -98,6 +99,17 @@ export default function Register() {
                                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                                 required
                                 className="input-phone"
+                            />
+                        </div>
+
+                        <div className="form-group">
+                            <Label className="form-label">Alamat Toko Utama</Label>
+                            <textarea
+                                placeholder="Alamat lengkap toko pusat..."
+                                value={formData.address}
+                                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                                required
+                                className="w-full p-3 rounded-xl border border-slate-200 focus:border-blue-500 outline-none text-sm min-h-[80px]"
                             />
                         </div>
 

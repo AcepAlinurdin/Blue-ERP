@@ -168,7 +168,7 @@ export const DashboardService = {
         const { data: topupLogs } = await supabase
             .from('topup_transactions')
             .select('*')
-            .eq('owner_id', ownerId)
+            .eq('workshop_id', workshopId) // Changed from owner_id to workshop_id for branch isolation
             .eq('status', 'paid')
             .order('created_at', { ascending: false })
             .limit(20);
@@ -205,11 +205,11 @@ export const DashboardService = {
             });
         });
 
-        // 5. CURRENT BALANCE (From USERS table - Owner based)
-        const { data: userData } = await supabase
-            .from('users')
+        // 5. CURRENT BALANCE (From WORKSHOPS table - Branch based)
+        const { data: workshopData } = await supabase
+            .from('workshops')
             .select('balance')
-            .eq('id', ownerId)
+            .eq('id', workshopId)
             .maybeSingle();
 
         const [topAnalytics, stockAlerts] = await Promise.all([
@@ -222,7 +222,7 @@ export const DashboardService = {
             weeklySales: chartData,
             recentSales: salesLogs || [],
             historyToken: combinedHistory.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-            tokenBalance: userData?.balance || 0,
+            tokenBalance: workshopData?.balance || 0,
             topProducts: topAnalytics,
             lowStockItems: stockAlerts
         };

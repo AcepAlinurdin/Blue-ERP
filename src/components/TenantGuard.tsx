@@ -3,8 +3,9 @@ import { useAuth } from '@/store/authContext';
 import { Loader2 } from 'lucide-react';
 
 export default function TenantGuard() {
-    const { user, isLoading } = useAuth();
+    const { user, isLoading, logout } = useAuth();
     const params = useParams();
+    const location = useLocation(); // Moved up: Rules of Hooks
     const targetWorkshopId = params.workshopId;
 
     if (isLoading) {
@@ -18,9 +19,6 @@ export default function TenantGuard() {
     if (!user) {
         return <Navigate to="/login" replace />;
     }
-
-    // SAFETY CHECK: Prevent Infinite Redirect Loop
-    const { logout } = useAuth(); // Destructure logout from hook
 
     // If user has no workshop_id (e.g. migration didn't run), stop here.
     if (!user.workshop_id) {
@@ -60,7 +58,7 @@ export default function TenantGuard() {
 
     // 2. ROLE PROTECTION (New)
     // Cashier Restricted Routes
-    const location = useLocation();
+    // const location = useLocation(); // Removed (Moved to top)
 
 
     if (user.role === 'cashier') {

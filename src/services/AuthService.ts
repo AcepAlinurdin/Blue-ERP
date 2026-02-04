@@ -104,7 +104,7 @@ export const AuthService = {
         // mainly handled in Context but good to have a placeholder.
     },
 
-    async register(name: string, phone: string, pin: string): Promise<AuthResult> {
+    async register(name: string, phone: string, pin: string, address: string): Promise<AuthResult> {
         try {
             // 1. Check existing
             const { data: existingUser } = await supabase
@@ -121,7 +121,7 @@ export const AuthService = {
             const salt = await bcrypt.genSalt(10);
             const hashedPin = await bcrypt.hash(pin, salt);
 
-            // 3. Create NEW WORKSHOP for this Owner
+            // 3. Create NEW WORKSHOP (Main Branch)
             // Generate basic slug
             const cleanName = name.toLowerCase().replace(/[^a-z0-9]/g, '-');
             const randomSuffix = Math.floor(Math.random() * 10000);
@@ -132,9 +132,11 @@ export const AuthService = {
                 .from('workshops')
                 .insert([{
                     name: workshopName,
+                    address: address, // Save address
                     slug: workshopSlug,
                     footer_msg: 'Terimakasih telah berbelanja',
-                    balance: 40000 // Free starter balance for the WORKSHOP
+                    balance: 40000,
+                    is_main_branch: true // Mark as Main Store
                 }])
                 .select()
                 .single();
@@ -145,24 +147,48 @@ export const AuthService = {
             }
 
             // 4. Insert User linked to Workshop
-            const { error: insertError } = await supabase
+            const { data: newUser, error: insertError } = await supabase
                 .from('users')
                 .insert([{
                     name,
                     phone,
                     pin: hashedPin,
                     role: 'owner',
-                    // balance: 40000, // REMOVED: Balance is now on Workshop
                     workshop_id: workshop.id
-                }]);
+                }])
+                .select()
+                .single();
 
             if (insertError) throw insertError;
+
+            // 5. UPDATE Workshop with Owner ID
+            await supabase
+                .from('workshops')
+                .update({ owner_id: newUser.id })
+                .eq('id', workshop.id);
 
             return { success: true };
 
         } catch (err: any) {
             console.error("Register Error:", err);
             return { success: false, error: err.message || 'Gagal mendaftar' };
+        }
+    },
+    async updatePin(userId: string, newPin: string): Promise<boolean> {
+        try {
+            const salt = await bcrypt.genSalt(10);
+            const hashedPin = await bcrypt.hash(newPin, salt);
+
+            const { error } = await supabase
+                .from('users')
+                .update({ pin: hashedPin })
+                .eq('id', userId);
+
+            if (error) throw error;
+            return true;
+        } catch (error) {
+            console.error("Update PIN Error:", error);
+            throw error;
         }
     }
 };
