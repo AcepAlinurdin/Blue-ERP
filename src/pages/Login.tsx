@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowLeft } from 'lucide-react';
 import './Login.css';
 
 export default function Login() {
@@ -71,9 +71,20 @@ export default function Login() {
                 <div className="bg-blob blob-3"></div>
             </div>
 
+            {/* Removed Absolute Back Button */}
+
             <Card className="login-card">
-                <CardHeader className="login-header">
-                    <div className="brand-icon">
+                <CardHeader className="login-header relative">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute left-4 top-4 text-slate-400 hover:text-blue-600 p-0 h-auto hover:bg-transparent transition-colors"
+                        onClick={() => navigate('/')}
+                    >
+                        <ArrowLeft size={24} />
+                    </Button>
+
+                    <div className="brand-icon mt-4">
                         <span className="brand-text">BP</span>
                     </div>
                     <h2 className="welcome-title">Selamat Datang</h2>

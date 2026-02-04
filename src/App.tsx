@@ -13,6 +13,7 @@ import { ToastProvider } from '@/store/ToastContext';
 // -- Lazy Load Pages --
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register')); // Import Register
+const LandingPage = lazy(() => import('@/pages/LandingPage')); // Landing Page
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const POS = lazy(() => import('@/pages/POS'));
 const Products = lazy(() => import('@/pages/Products'));
@@ -90,7 +91,9 @@ const RootRedirect = () => {
   if (user?.workshop_id) {
     return <Navigate to={`/dashboard/${user.workshop_id}`} replace />;
   }
-  return <Navigate to="/login" replace />;
+
+  // Jika belum login, tampilkan Landing Page (bukan langsung login)
+  return <LandingPage />;
 };
 
 // 2. Komponen Pengatur Route
@@ -125,6 +128,9 @@ const AppRoutes = () => {
         <Route path="/menu/:workshopId" element={<CustomerMenu />} />
         <Route path="/kitchen/:workshopId" element={<Kitchen />} />
 
+        {/* Root Redirect: Handles Landing Page OR Dashboard Redirect */}
+        <Route path="/" element={<RootRedirect />} />
+
         <Route element={<ProtectedRoute />}>
           {/* Jika Locked, Layout (Sidebar) tidak ditampilkan di halaman TopUp 
                agar user fokus bayar saja
@@ -136,9 +142,6 @@ const AppRoutes = () => {
             <Route element={<TenantGuard />}>
               <Route path="/topup/:workshopId" element={<TopUp />} />
               <Route element={<Layout />}>
-
-                {/* Redirect root to SMART redirector */}
-                <Route path="/" element={<RootRedirect />} />
 
                 {/* Protected Routes with Workshop ID */}
                 <Route path="/dashboard/:workshopId" element={<Dashboard />} />
